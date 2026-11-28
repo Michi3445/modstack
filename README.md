@@ -15,7 +15,10 @@ A lightweight Minecraft mod manager for Windows, built with Electron.
 - Enable/disable mods without deleting them
 - Check for and install updates; check for known incompatibilities and missing dependencies
 - Per-instance RAM and Java arguments, duplicate and rename instances
-- Add your own `.jar`/`.zip` files by drag and drop (matched to Modrinth automatically when possible)
+- Add your own `.jar`/`.zip` files by dropping them anywhere in the window (matched to Modrinth automatically when possible,
+  with a warning for the wrong loader or Minecraft version). Dropped `.mrpack` files are imported as new instances
+- Filter search results by category, sort them, and get suggestions for typos
+- Before installing, Modstack checks for a matching version, known conflicts and unavailable dependencies
 - Import CurseForge profiles via share code or exported `.zip`
 - Play through the official Minecraft Launcher (Modstack writes a launcher profile per instance)
 - Modstack tracks time with Minecraft running. Closing the window can keep Modstack

@@ -1,9 +1,17 @@
 {
-  "version": "1.26.4",
+  "version": "1.27.0",
   "changes": [
     {
-      "title": "Richtiges Windows-App-Symbol",
-      "text": "Das vollständige Update ersetzt die EXE mit dem Modstack-Icon in Startmenü, Suche und Taskleiste."
+      "title": "Bessere Suche",
+      "text": "Mods, Ressourcenpakete, Shader und Modpacks lassen sich nach Kategorie filtern und sortieren. Bei Tippfehlern wie „essetial“ schlägt die Suche ähnliche Treffer vor."
+    },
+    {
+      "title": "Prüfung vor der Installation",
+      "text": "Vor dem Installieren prüft Modstack, ob es eine passende Version gibt, ob bekannte Konflikte mit installierten Mods bestehen und ob benötigte Mods verfügbar sind."
+    },
+    {
+      "title": "Drag & Drop überall",
+      "text": "Dateien lassen sich irgendwo ins Fenster ziehen. Modpacks (.mrpack) werden als neue Instanz importiert, und Modstack warnt, wenn eine Mod für einen anderen Loader oder eine andere Minecraft-Version gedacht ist."
     }
   ]
 }

@@ -68,6 +68,7 @@ async function openModPage(instance, item) {
     const installed = item.file || selected?.mods.some((m) => m.projectId === item.projectId);
     if (!installed && project.versions?.length) {
       footer.append(syncButton('Installieren', async () => {
+        if (!(await confirmInstall(instance.id, item.projectId, kind, project.title))) return;
         const result = await work('Installiere ' + project.title + ' …', () => api.invoke('mr:install', {
           id: instance.id, projectId: item.projectId, kind,
         }));

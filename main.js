@@ -9,6 +9,7 @@ const { updateOptionDefaults } = require('./minecraft-options');
 const { createPresence } = require('./discord-presence');
 const discordProject = require('./discord-project.json');
 const patchNotes = require('./patch-notes.json');
+const fuzzy = require('./search-fuzzy');
 
 // ipcMain.handle ruft (event, daten) auf; die Handler unten erwarten nur die Daten.
 const ipcMain = { handle: (ch, fn) => rawIpc.handle(ch, (_e, data) => fn(data)) };
@@ -223,16 +224,34 @@ function reconcileMods(inst) {
   return inst;
 }
 
-ipcMain.handle('mr:search', async ({ query, mc, loader, offset, type }) => {
+const SEARCH_SORTS = new Set(['relevance', 'downloads', 'follows', 'newest', 'updated']);
+ipcMain.handle('mr:search', async ({ query, mc, loader, offset, type, category, sort }) => {
   type = type || 'mod';
   const facets = [[`project_type:${type}`]];
   if (type !== 'modpack') facets.push([`versions:${mc}`]);
   if (type === 'mod') facets.push(loader === 'quilt' ? ['categories:quilt', 'categories:fabric'] : [`categories:${loader}`]);
   if (type === 'modpack' && loader) facets.push([`categories:${loader}`]);
   if (type === 'modpack' && mc) facets.push([`versions:${mc}`]);
-  const url = `${MR}/search?query=${encodeURIComponent(query || '')}&facets=${encodeURIComponent(JSON.stringify(facets))}&limit=20&offset=${offset || 0}&index=${query ? 'relevance' : 'downloads'}`;
-  const r = await getJson(url);
-  return r.hits.map((h) => ({
+  if (typeof category === 'string' && /^[a-z0-9-]{1,40}$/.test(category)) facets.push([`categories:${category}`]);
+  const q = String(query || '').trim();
+  const index = SEARCH_SORTS.has(sort) ? sort : (q ? 'relevance' : 'downloads');
+  const search = async (text, limit) => (await getJson(`${MR}/search?query=${encodeURIComponent(text)}&facets=${encodeURIComponent(JSON.stringify(facets))}&limit=${limit}&offset=${offset || 0}&index=${index}`)).hits;
+  let hits = await search(q, 20);
+  // Tippfehler: Modrinth findet fast nichts -> mit dem Wortanfang nachsuchen und nach Aehnlichkeit sortieren
+  if (!offset && q.length >= 4 && hits.length < 3) {
+    const seen = new Set(hits.map((h) => h.project_id));
+    const extra = [];
+    for (const list of await Promise.all(fuzzy.fallbackQueries(q).map((text) => search(text, 100).catch(() => [])))) {
+      for (const h of list) if (!seen.has(h.project_id)) { seen.add(h.project_id); extra.push(h); }
+    }
+    hits = hits.concat(extra.map((h) => ({ h, score: fuzzy.similarity(q, h) }))
+      .filter((x) => x.score >= fuzzy.MIN_SCORE)
+      .sort((a, b) => b.score - a.score || b.h.downloads - a.h.downloads)
+      .slice(0, 20 - hits.length)
+      .map((x) => ({ ...x.h, fuzzy: true })));
+  }
+  return hits.map((h) => ({
+    fuzzy: h.fuzzy === true,
     id: h.project_id,
     slug: h.slug,
     title: h.title,
@@ -465,6 +484,44 @@ async function installProject(inst, projectId, isDep, kind, warnings) {
   }
 }
 
+// Vor der Installation pruefen: passende Version, Konflikte in beide Richtungen,
+// benoetigte Mods ohne passende Version. Liefert nur Hinweise, installiert nichts.
+ipcMain.handle('mr:precheck', async ({ id, projectId, kind }) => {
+  const inst = readInst(id);
+  kind = kind || 'mod';
+  const problems = [];
+  const v = await latestVersion(inst, projectId, kind);
+  if (!v) return { blocked: true, problems: ['Es gibt keine Version für Minecraft ' + inst.mc + (kind === 'mod' ? ' mit ' + (LOADER_NAMES[inst.loader] || inst.loader) : '') + '.'] };
+  if (kind !== 'mod') return { problems };
+  const active = inst.mods.filter((m) => m.projectId && !m.disabled && kindOf(m) === 'mod');
+  const byProj = new Map(active.map((m) => [m.projectId, m]));
+  for (const d of v.dependencies || []) {
+    if (d.dependency_type === 'incompatible' && byProj.has(d.project_id)) problems.push('Laut Autor nicht kompatibel mit „' + byProj.get(d.project_id).title + '“.');
+  }
+  const withVersion = active.filter((m) => m.versionId);
+  if (withVersion.length) {
+    try {
+      const vs = await getJson(`${MR}/versions?ids=${encodeURIComponent(JSON.stringify(withVersion.map((m) => m.versionId)))}`);
+      for (const iv of vs) {
+        if ((iv.dependencies || []).some((d) => d.dependency_type === 'incompatible' && d.project_id === projectId)) {
+          const m = withVersion.find((x) => x.versionId === iv.id);
+          if (m) problems.push('„' + m.title + '“ ist laut Autor nicht kompatibel mit dieser Mod.');
+        }
+      }
+    } catch {}
+  }
+  const required = (v.dependencies || []).filter((d) => d.dependency_type === 'required' && d.project_id && !byProj.has(d.project_id));
+  await pool(required, 4, async (d) => {
+    try {
+      if (await latestVersion(inst, d.project_id, 'mod')) return;
+      let name = d.project_id;
+      try { name = (await getJson(`${MR}/project/${d.project_id}`)).title || name; } catch {}
+      problems.push('Benötigt „' + name + '“, das es für diese Version nicht gibt.');
+    } catch {}
+  });
+  return { problems: [...new Set(problems)] };
+});
+
 ipcMain.handle('mr:install', ({ id, projectId, kind }) => instanceWork(id, async () => {
   const inst = readInst(id);
   const warnings = [];
@@ -601,12 +658,12 @@ ipcMain.handle('mr:checkConflicts', async (id) => {
 // Nachtraeglich Modrinth-Infos zu Dateien finden (fuer Updates, Icons, Titel)
 async function linkModrinth(inst, entries) {
   const withHash = entries.filter((e) => e.sha1 && !e.m.projectId);
-  if (!withHash.length) return;
+  if (!withHash.length) return {};
   let map = {};
   try {
     const r = await fetch(`${MR}/version_files`, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify({ hashes: withHash.map((e) => e.sha1), algorithm: 'sha1' }) });
     if (r.ok) map = await r.json();
-  } catch { return; }
+  } catch { return {}; }
   const pids = [...new Set(Object.values(map).map((v) => v.project_id))];
   const projs = {};
   for (let i = 0; i < pids.length; i += 100) {
@@ -620,6 +677,7 @@ async function linkModrinth(inst, entries) {
     if (p) { e.m.title = p.title; if (p.icon_url) e.m.icon = p.icon_url; }
     delete e.m.manual;
   }
+  return map;
 }
 
 ipcMain.handle('mods:remove', ({ id, file }) => instanceWork(id, () => {
@@ -642,9 +700,50 @@ ipcMain.handle('mods:toggle', ({ id, file }) => {
   return inst;
 });
 
+// Loader einer Mod-Datei aus ihren Metadaten (fabric.mod.json, mods.toml ...)
+function jarLoaders(data) {
+  try {
+    const names = new Set(readZip(data).map((e) => e.name));
+    const out = [];
+    if (names.has('fabric.mod.json')) out.push('fabric');
+    if (names.has('quilt.mod.json')) out.push('quilt');
+    if (names.has('META-INF/neoforge.mods.toml')) out.push('neoforge');
+    if (names.has('META-INF/mods.toml') || names.has('mcmod.info')) out.push('forge');
+    return out;
+  } catch { return []; }
+}
+const LOADER_NAMES = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge' };
+function loaderWarning(inst, title, loaders) {
+  if (!loaders.length) return null;
+  const fits = loaderList(inst).some((l) => loaders.includes(l)) || (inst.loader === 'neoforge' && loaders.includes('forge'));
+  if (fits) return null;
+  return `„${title}“ ist für ${loaders.map((l) => LOADER_NAMES[l] || l).join('/')}, die Instanz nutzt ${LOADER_NAMES[inst.loader] || inst.loader}.`;
+}
+
+// Ist die Datei ein Modpack/Profil (.mrpack, Modrinth- oder CurseForge-Export) statt einer Mod?
+function isPackFile(file) {
+  if (/\.mrpack$/i.test(file)) return true;
+  if (!/\.zip$/i.test(file)) return false;
+  try {
+    const names = readZip(fs.readFileSync(file)).map((e) => e.name);
+    if (names.includes('modrinth.index.json')) return true;
+    return names.includes('manifest.json') && !names.some((n) => /^pack\.mcmeta$/i.test(n) || /^shaders\//i.test(n));
+  } catch { return false; }
+}
+ipcMain.handle('files:classify', (paths) => (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string').map((p) => ({
+  path: p, kind: isPackFile(p) ? 'pack' : /\.(jar|zip)$/i.test(p) ? 'file' : 'other',
+})));
+ipcMain.handle('files:importPack', (file) => {
+  if (typeof file !== 'string' || !/\.(zip|mrpack)$/i.test(file)) throw new Error('Nur .mrpack- und .zip-Dateien können importiert werden.');
+  status('Lese ' + path.basename(file) + ' ...');
+  return importProfileZip(fs.readFileSync(file), path.basename(file).replace(/\.(zip|mrpack)$/i, ''));
+});
+
 ipcMain.handle('mods:addFiles', ({ id, paths }) => instanceWork(id, async () => {
   const inst = readInst(id);
   const added = [];
+  const warnings = [];
+  let count = 0;
   for (const p of paths) {
     if (!/\.(jar|zip)$/i.test(p)) continue;
     const name = path.basename(p);
@@ -653,18 +752,29 @@ ipcMain.handle('mods:addFiles', ({ id, paths }) => instanceWork(id, async () => 
     const kind = Object.keys(KIND_DIR).find((k) => KIND_DIR[k] === folder) || 'mod';
     fs.mkdirSync(path.join(instDir(id), folder), { recursive: true });
     fs.writeFileSync(path.join(instDir(id), folder, name), data);
+    count++;
     if (!inst.mods.some((m) => m.file === name)) {
       const m = { file: name, title: name.replace(/\.(jar|zip)$/i, ''), manual: true, kind };
       inst.mods.push(m);
-      added.push({ m, sha1: crypto.createHash('sha1').update(data).digest('hex') });
+      added.push({ m, sha1: crypto.createHash('sha1').update(data).digest('hex'), loaders: kind === 'mod' ? jarLoaders(data) : [] });
     }
   }
   status('Suche Infos auf Modrinth ...');
-  await linkModrinth(inst, added);
+  const found = await linkModrinth(inst, added);
+  for (const e of added) {
+    const v = found[e.sha1];
+    if (e.m.kind === 'mod') {
+      const warn = loaderWarning(inst, e.m.title, v?.loaders?.filter((l) => LOADER_NAMES[l]).length ? v.loaders : e.loaders);
+      if (warn) warnings.push(warn);
+    }
+    if (v && Array.isArray(v.game_versions) && v.game_versions.length && !v.game_versions.includes(inst.mc)) {
+      warnings.push(`„${e.m.title}“ ist für Minecraft ${v.game_versions.slice(-3).join(', ')}, die Instanz nutzt ${inst.mc}.`);
+    }
+  }
   saveInst(inst);
   packChanged(id);
-  status(added.length + ' Datei(en) hinzugefuegt');
-  return inst;
+  status(count + ' Datei(en) hinzugefuegt');
+  return { inst, count, warnings };
 }));
 
 // ---------- Instanz-Extras ----------
