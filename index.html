@@ -128,7 +128,9 @@
     #prog.ind i { width: 100%; animation: none; opacity: .65; }
   }
 
-  .spin { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; display: inline-block; }
+  .spin, .update-search[aria-busy="true"]::before { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; display: inline-block; }
+  .update-search[aria-busy="true"]::before { content: ""; flex-shrink: 0; }
+  @media (prefers-reduced-motion: reduce) { .update-search[aria-busy="true"]::before { animation: none; } }
   @keyframes sp { to { transform: rotate(360deg); } }
 
   dialog { background: #1b1e25; color: var(--text); border: 1px solid #353b47; border-radius: 12px; padding: 0; width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
@@ -1278,7 +1280,8 @@ function renderMods() {
     if (!paths.length) { toast('Nur .jar- und .zip-Dateien werden unterstützt', true); return; }
     try { await work('Füge Dateien hinzu ...', async () => { cur = await call('mods:addFiles', { id: cur.id, paths }); }); await load(); toast(paths.length + ' Datei(en) hinzugefügt'); } catch {}
   };
-  $('#chk').disabled = $('#cfl').disabled = !!busy;
+  $('#cfl').disabled = !!busy;
+  syncUpdateSearchButtons();
   $('#chk').onclick = checkUpdates;
   $('#cfl').onclick = checkConflicts;
   const scan = syncButton('Ordner abgleichen', () => refreshFolderMods(cur, true));
@@ -2603,6 +2606,7 @@ const SET_BUILD = {
       ['Nach App-Updates suchen', () => checkAppUpdate(true)],
       ...(info?.version ? [[info.prepared ? 'Jetzt neu starten' : 'Update installieren', installAppUpdate, 'primary']] : []),
     ]);
+    controls.firstElementChild.id = 'appUpdateCheck';
     c.appendChild(sec('Modstack', info?.version
       ? info.prepared ? `Version ${info.version} ist bereit.${S.autoAppUpdate !== false ? ' Sie wird beim Beenden installiert.' : ''}`
         : `Version ${info.version} verfügbar · ${Math.ceil(info.bytes / 1000000)} MB`
@@ -2612,7 +2616,10 @@ const SET_BUILD = {
     const n = updTotal();
     const st = document.createElement('div');
     st.innerHTML = `<div class="kv"><span>Gefundene Updates</span><b>${n}</b></div><div class="kv"><span>Zuletzt geprüft</span><b>${lastCheck ? lastCheck.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht'}</b></div>`;
-    st.appendChild(Object.assign(btns([['Nach Mod-Updates suchen', async (b) => { b.disabled = true; b.innerHTML = '<span class="spin"></span> Suche ...'; await autoCheck(true); renderSettingsBody(); }, 'primary']]), { style: 'margin-top:12px' }));
+    const modControls = btns([['Nach Mod-Updates suchen', () => autoCheck(true), 'primary']]);
+    modControls.firstElementChild.id = 'allModUpdateCheck';
+    modControls.style.marginTop = '12px';
+    st.appendChild(modControls);
     c.appendChild(sec('Mod-Updates', 'Prüft alle Instanzen auf neuere Versionen von Mods, Ressourcenpaketen und Shadern (Modrinth).', st));
     c.appendChild(sec('Automatisch suchen', '', toggles([
       ['Im Hintergrund nach Updates suchen', 'Beim Start und danach regelmäßig', S.autoCheck !== false, (v) => setS({ autoCheck: v }).then(scheduleChecks)],
@@ -2620,6 +2627,7 @@ const SET_BUILD = {
     ])));
     c.appendChild(sec('Wie oft', 'Zusätzlich zur Prüfung beim Start.',
       optRow(String(S.checkEvery ?? 6), [['0', 'Nur beim Start'], ['1', 'Stündlich'], ['6', 'Alle 6 Stunden'], ['24', 'Täglich']], (k) => setS({ checkEvery: +k }).then(scheduleChecks))));
+    syncUpdateSearchButtons();
     c.appendChild(sec('Installieren', '', toggles([
       ['Updates automatisch installieren', 'Ohne Nachfrage. Kann Modpacks durcheinanderbringen, darum standardmäßig aus.', !!S.autoUpdate, (v) => setS({ autoUpdate: v })],
       ['Beta- und Alpha-Versionen erlauben', 'Sonst werden nur stabile Versionen angeboten', !!S.allowBeta, (v) => setS({ allowBeta: v })],
@@ -2742,8 +2750,22 @@ function renderSettingsBody(resetScroll = false) {
 // ---------- Aktionen ----------
 // ---------- Updates ----------
 let upd = {}, lastNotified = -1, checkTimer = null, lastCheck = null;
+let modUpdateChecking = false, checkingInstance;
 const updOf = (id) => upd[id] || [];
 const updTotal = () => Object.values(upd).reduce((s, a) => s + a.length, 0);
+
+function syncUpdateSearchButtons() {
+  for (const [button, searching, blocked] of [
+    [$('#appUpdateCheck'), appUpdateChecking],
+    [$('#allModUpdateCheck'), modUpdateChecking],
+    [$('#chk'), Boolean(cur && checkingInstance === cur.id), !!busy],
+  ]) {
+    if (!button) continue;
+    button.classList.add('update-search');
+    button.disabled = searching || Boolean(blocked);
+    button.setAttribute('aria-busy', String(searching));
+  }
+}
 function refreshUpdBadges() {
   const n = updTotal();
   const ri = document.querySelector('.ri[data-v="inst"]');
@@ -2755,7 +2777,17 @@ function refreshUpdBadges() {
   if (view === 'home') { const hu = $('#hUpd'); if (hu) fillHomeUpd(hu); }
 }
 async function autoCheck(manual) {
-  if (busy && !manual) return;
+  if (modUpdateChecking || (busy && !manual)) return;
+  modUpdateChecking = true;
+  syncUpdateSearchButtons();
+  try { await runModUpdateCheck(manual); }
+  finally {
+    modUpdateChecking = false;
+    if ($('#setDlg').open && setSec === 'updates') renderSettingsBody();
+  }
+}
+
+async function runModUpdateCheck(manual) {
   try { upd = await call('mr:checkAll', undefined, !manual); } catch { return; }
   lastCheck = new Date();
   const n = updTotal();
@@ -2783,6 +2815,7 @@ const startupIdle = () => !startupInteracted && !busy && !document.querySelector
 async function checkAppUpdate(manual, startup = false) {
   if (appUpdateChecking) return;
   appUpdateChecking = true;
+  syncUpdateSearchButtons();
   const done = manual ? beginLoading() : undefined;
   try {
     const previous = appUpdateInfo?.version;
@@ -2840,9 +2873,14 @@ function fillHomeUpd(el) {
 
 async function checkUpdates() {
   if (!cur || busy) return;
-  let res = [];
-  try { await work('Prüfe Updates ...', async () => { res = await call('mr:checkUpdates', cur.id); }); } catch { return; }
-  upd[cur.id] = res;
+  const id = cur.id;
+  let res;
+  checkingInstance = id;
+  syncUpdateSearchButtons();
+  try { res = await work('Prüfe Updates ...', () => call('mr:checkUpdates', id)); }
+  catch { return; }
+  finally { checkingInstance = undefined; syncUpdateSearchButtons(); }
+  upd[id] = res;
   setBar(res.length + ' Update(s) verfügbar'); toast(res.length ? res.length + ' Update(s) verfügbar' : 'Alles aktuell');
   refreshUpdBadges();
 }

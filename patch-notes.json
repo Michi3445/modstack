@@ -1,9 +1,9 @@
 {
-  "version": "1.26.2",
+  "version": "1.26.3",
   "changes": [
     {
-      "title": "Empfohlene Minecraft-Versionen",
-      "text": "Unter Neue Instanz stehen oben passende Versionen für deinen Modloader. Die erste Empfehlung ist vorausgewählt. Eine selbst gewählte Version bleibt beim Loader-Wechsel ausgewählt."
+      "title": "Ladesymbol bei der Update-Suche",
+      "text": "Die Schaltflächen für App- und Mod-Updates zeigen während der Prüfung ein kleines Ladesymbol. Das gilt auch für die Suche in einer einzelnen Instanz."
     }
   ]
 }
