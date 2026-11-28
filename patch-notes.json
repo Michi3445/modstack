@@ -1,9 +1,9 @@
 {
-  "version": "1.26.3",
+  "version": "1.26.4",
   "changes": [
     {
-      "title": "Ladesymbol bei der Update-Suche",
-      "text": "Die Schaltflächen für App- und Mod-Updates zeigen während der Prüfung ein kleines Ladesymbol. Das gilt auch für die Suche in einer einzelnen Instanz."
+      "title": "Richtiges Windows-App-Symbol",
+      "text": "Das vollständige Update ersetzt die EXE mit dem Modstack-Icon in Startmenü, Suche und Taskleiste."
     }
   ]
 }
