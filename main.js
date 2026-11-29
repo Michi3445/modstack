@@ -967,6 +967,7 @@ const playtime = require('./instance-playtime')({
   enabled: () => appSettings().trackPlaytime !== false,
   resolveId(id) { try { return readInst(id).id; } catch { return null; } },
   onSample(active) {
+    if (win && !win.isDestroyed()) win.webContents.send('playing', active);
     if (hiddenForGame && !active.length) {
       // Nach dem Spielen: beim Schließen versteckt -> beenden, beim Spielen versteckt -> Fenster zurückholen
       if (hideMode === 'playing') showMainWindow(false); else { app.quit(); return; }

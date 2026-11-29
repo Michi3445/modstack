@@ -385,7 +385,7 @@ function applySettings() {
   $('#bg').style.opacity = Math.max(0.1, (S.fxStrength ?? 100) / 100);
   call('win:overlay', { color: b.bg0 }, true).catch(() => {});
 }
-async function setS(patch) { S = await call('settings:set', patch); applySettings(); renderSettingsBody(); if (view === 'home' && ('playerName' in patch || 'showSkin' in patch || 'nameTag' in patch || 'showCape' in patch || 'animations' in patch || 'room' in patch || 'showDetails' in patch || 'roomStyle' in patch || 'showCards' in patch || 'skinActions' in patch)) renderHome(); }
+async function setS(patch) { S = await call('settings:set', patch); applySettings(); renderSettingsBody(); if ('playerName' in patch && typeof drawRailMe === 'function') drawRailMe(); if ('railFriends' in patch && typeof drawRailFriends === 'function') drawRailFriends(); if (view === 'home' && ('playerName' in patch || 'showSkin' in patch || 'nameTag' in patch || 'showCape' in patch || 'animations' in patch || 'room' in patch || 'showDetails' in patch || 'roomStyle' in patch || 'showCards' in patch || 'skinActions' in patch)) renderHome(); }
 
 let setSec = 'design', setQuery = '';
 const SET_GROUPS = [

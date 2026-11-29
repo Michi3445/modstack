@@ -175,7 +175,13 @@ function friendAvatar({ name, avatar: custom, group }) {
         const scale = skin.naturalWidth / 64;
         if (!Number.isInteger(scale) || scale < 1) return null;
         ctx.drawImage(skin, 8 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 8, 8);
-        if (skin.naturalHeight >= 16 * scale) ctx.drawImage(skin, 40 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 8, 8);
+        // Hut-Schicht: bei alten 64×32-Skins ist sie oft komplett deckend (schwarz) und wird im Spiel ignoriert
+        const hat = document.createElement('canvas'); hat.width = hat.height = 8;
+        hat.getContext('2d').drawImage(skin, 40 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 8, 8);
+        const alpha = hat.getContext('2d').getImageData(0, 0, 8, 8).data;
+        let seeThrough = false;
+        for (let i = 3; i < alpha.length; i += 4) if (alpha[i] < 255) { seeThrough = true; break; }
+        if (skin.naturalHeight === skin.naturalWidth || seeThrough) ctx.drawImage(hat, 0, 0);
         return canvas.toDataURL();
       }).catch(() => { minecraftHeads.delete(key); return null; });
       minecraftHeads.set(key, head);

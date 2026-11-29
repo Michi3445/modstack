@@ -1,45 +1,21 @@
 {
-  "version": "1.34.0",
+  "version": "1.35.0",
   "changes": [
     {
-      "title": "Wer ist aktuell?",
-      "text": "Die Pack-Karte zeigt alle Mitglieder: wer die neueste Version hat, wer noch eine alte hat und wer noch nicht beigetreten ist."
+      "title": "Freunde in der Leiste",
+      "text": "Links erscheinen die Köpfe deiner Freunde, die gerade online sind, mit grünem Punkt (blau, wenn sie spielen). Ein Klick öffnet den Chat."
     },
     {
-      "title": "Verlauf",
-      "text": "Jede Version des gemeinsamen Packs mit Person, Zeit und Änderung, zum Beispiel „V6 · +3 neu, 1 aktualisiert · Lucreft · vor 10 Min.“."
+      "title": "Dein Profil",
+      "text": "Unten links steht dein Minecraft-Kopf. Ein Klick öffnet deine Skins."
     },
     {
-      "title": "Vor dem Spielen prüfen",
-      "text": "Gibt es beim Klick auf Spielen eine neue Pack-Version, fragt Modstack: „Übernehmen und spielen“, „Ohne Update spielen“ oder „Abbrechen“. So habt ihr auf dem Server dieselben Mods."
+      "title": "Läuft gerade",
+      "text": "Spielst du, leuchtet das Pack links mit der Spielzeit dieser Runde. Lädt Modstack etwas, zeigt ein Ring den Fortschritt."
     },
     {
-      "title": "Automatisch aktuell",
-      "text": "Neue Versionen der anderen werden von selbst übernommen, mit Sicherung vorher (abschaltbar in der Pack-Karte). Modstack schaut alle 2 Minuten nach Änderungen."
-    },
-    {
-      "title": "Zum Chat",
-      "text": "Ein Knopf in der Pack-Karte öffnet direkt den Chat der Gruppe. Im Tab „Geteilt“ erscheinen gemeinsame Packs jetzt auch in Gruppen, jeweils nur einmal."
-    },
-    {
-      "title": "Kein endloses Laden mehr",
-      "text": "Hängt eine Verbindung, bricht Modstack nach kurzer Zeit mit einer klaren Meldung ab, statt ewig zu laden. Beitreten und Übernehmen von gemeinsamen Packs blockieren nicht mehr den Chat und die Freundesliste."
-    },
-    {
-      "title": "Gemeinsame Packs viel schneller",
-      "text": "Beim Beitreten werden vier Mods gleichzeitig geladen, und du siehst, wie viele schon fertig sind."
-    },
-    {
-      "title": "Teilen neu gestaltet",
-      "text": "Das Teilen-Fenster zeigt vier klare Wege: Zusammen spielen (empfohlen), einmal im Chat schicken, Code kopieren oder als Datei speichern. Jeder Weg erklärt in einem Satz, was passiert."
-    },
-    {
-      "title": "Importieren neu gestaltet",
-      "text": "Code einfügen, Datei öffnen oder Packs von Freunden: alles an einem Ort. Modstack zeigt sofort, ob ein Code erkannt wurde."
-    },
-    {
-      "title": "Chat-Karten klarer",
-      "text": "Im Chat steht jetzt dabei, ob es eine Modpack-Kopie oder ein gemeinsames Pack ist, mit einem einzigen Knopf zum Installieren oder Beitreten."
+      "title": "Alte Skins",
+      "text": "Köpfe von alten Skins (z. B. Notch) werden nicht mehr schwarz angezeigt."
     }
   ]
 }

@@ -54,7 +54,7 @@ async function searchModrinth(query) {
 function setBar(msg, err) {
   $('#barMsg').textContent = msg; $('#bar').className = err ? 'err' : '';
   if (!busy) return;
-  const count = /(\d+)\/(\d+)/.exec(msg || '');
+  const count = /(\d+)\s*(?:\/|von)\s*(\d+)/.exec(msg || '');
   drawLoadingProgress(!err && count && Number(count[2]) > 0 ? Math.min(100, 100 * count[1] / count[2]) : undefined);
 }
 function toast(msg, err) {
