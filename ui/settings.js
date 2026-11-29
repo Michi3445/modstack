@@ -16,17 +16,19 @@ const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: '
 // Kleine Teilchen für die 3D-Räume: Sterne, Glühwürmchen, Funken, Staub im Scheinwerfer
 function roomParticles(cv, kind) {
   const ctx = cv.getContext('2d');
-  let w = 0, h = 0, parts = [], last = performance.now(), lastDraw = 0;
+  let w = 0, h = 0, parts = [], last = performance.now(), lastDraw = 0, shoot = null;
   const cs = getComputedStyle(document.documentElement);
   const c1 = cs.getPropertyValue('--c1').trim() || '#fff';
   const cfg = {
     stars: { n: 1 / 2600, top: 0.62, color: () => (Math.random() < 0.2 ? c1 : '#ffffff') },
-    fireflies: { n: 1 / 18000, top: 0.35, color: () => '#d8ff7a' },
+    glitter: { n: 1 / 5000, top: 0.66, color: () => (Math.random() < 0.3 ? c1 : '#fff8e0') },
+    rocks: { n: 1 / 60000, top: 0.05, color: () => '#6b6f86' },
     embers: { n: 1 / 9000, top: 0, color: () => (Math.random() < 0.5 ? '#ffb347' : '#ff6a2a') },
     dust: { n: 1 / 9000, top: 0, color: () => '#ffffff' },
   }[kind] || { n: 1 / 4000, top: 0, color: () => '#fff' };
   const mk = (any) => ({ x: Math.random() * w, y: kind === 'stars' ? Math.random() * h * cfg.top : any ? cfg.top * h + Math.random() * h * (1 - cfg.top) : h + 6,
-    r: kind === 'stars' ? Math.random() * 1.3 + 0.3 : kind === 'fireflies' ? 1.6 + Math.random() * 1.2 : 0.8 + Math.random() * 1.6,
+    r: kind === 'stars' ? Math.random() * 1.3 + 0.3 : kind === 'rocks' ? 5 + Math.random() * 9 : kind === 'glitter' ? 0.6 + Math.random() * 1.2 : 0.8 + Math.random() * 1.6,
+    rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 0.6,
     p: Math.random() * 6.3, s: 0.4 + Math.random(), vx: (Math.random() - 0.5) * 18, vy: 10 + Math.random() * 30, c: cfg.color() });
   const resize = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -42,9 +44,13 @@ function roomParticles(cv, kind) {
     for (const q of parts) {
       let a;
       if (kind === 'stars') a = 0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p));
-      else if (kind === 'fireflies') {
-        q.x += Math.sin(t * 0.6 + q.p) * 14 * dt; q.y += Math.cos(t * 0.5 + q.p * 2) * 10 * dt;
-        a = Math.max(0, Math.sin(t * q.s * 1.4 + q.p)) ** 2;
+      else if (kind === 'glitter') a = Math.max(0, Math.sin(t * q.s * 2.2 + q.p)) ** 6;
+      else if (kind === 'rocks') {
+        q.x += (6 + q.s * 8) * dt; q.rot += q.spin * dt; if (q.x > w + 20) { q.x = -20; q.y = Math.random() * h * 0.6; }
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.globalAlpha = 0.85; ctx.fillStyle = '#4a4e62';
+        ctx.beginPath(); for (let k = 0; k < 7; k++) { const ang = k / 7 * 6.283, rr = q.r * (0.7 + 0.3 * Math.sin(k * 2.3 + q.p)); ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr); } ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(-q.r * 0.25, -q.r * 0.25, q.r * 0.35, 0, 6.283); ctx.fill(); ctx.restore();
+        continue;
       } else {
         q.y -= q.vy * dt * (kind === 'dust' ? 0.25 : 1); q.x += (q.vx * 0.3 + Math.sin(t + q.p) * 8) * dt;
         if (q.y < -6) Object.assign(q, mk(false));
@@ -53,6 +59,15 @@ function roomParticles(cv, kind) {
       ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = q.c;
       if (kind !== 'stars') { ctx.shadowColor = q.c; ctx.shadowBlur = kind === 'dust' ? 0 : 10; }
       ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
+    }
+    if (kind === 'stars') {
+      if (!shoot && Math.random() < dt * 0.1) shoot = { x: w * (0.4 + Math.random() * 0.6), y: h * Math.random() * 0.3, l: 0 };
+      if (shoot) {
+        shoot.l += dt * 1.3; const x = shoot.x - shoot.l * 420, y = shoot.y + shoot.l * 180;
+        const g = ctx.createLinearGradient(x, y, x + 110, y - 47); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = Math.max(0, 1 - shoot.l); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 110, y - 47); ctx.stroke();
+        if (shoot.l > 1) shoot = null;
+      }
     }
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   };
@@ -87,17 +102,15 @@ function snowfall(cv, opt = {}) {
 }
 
 // 3D-Raum auf der Startseite
-const ROOMS = { synth: 'Synthwave', winter: 'Winter', meer: 'Meer bei Nacht', weltraum: 'Weltraum', wald: 'Wald & Lagerfeuer', vulkan: 'Vulkan', buehne: 'Bühne', none: 'Aus' };
+const ROOMS = { synth: 'Synthwave', meer: 'Meer bei Nacht', weltraum: 'Weltraum', vulkan: 'Vulkan', buehne: 'Bühne', none: 'Aus' };
 const roomStyle = () => (S.room === false ? 'none' : (ROOMS[S.roomStyle] ? S.roomStyle : 'synth'));
 function roomHTML() {
   const st = roomStyle();
-  if (st === 'winter') return '<div class="room winter"><div class="aurora"></div><div class="moon"></div><div class="trees l"></div><div class="trees r"></div><div class="snowline"></div><i class="floor"></i><canvas class="rsnow"></canvas></div>';
-  if (st === 'synth') return '<div class="room synth"><canvas class="rp" data-p="stars"></canvas><div class="sunglow"></div><div class="sun"></div><div class="mnt back"></div><div class="mnt"></div><div class="horizon"></div><i class="floor"></i></div>';
-  if (st === 'meer') return '<div class="room meer"><div class="sky"></div><canvas class="rp" data-p="stars"></canvas><div class="moon"></div><div class="water"></div><div class="glint"></div><div class="horizon"></div></div>';
-  if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><canvas class="rp" data-p="stars"></canvas><div class="planet"></div><div class="ring"></div><div class="beam"></div><div class="pad"></div></div>';
-  if (st === 'wald') return '<div class="room wald"><div class="sky"></div><div class="row back"></div><div class="row front"></div><div class="ground"></div><div class="fire"></div><canvas class="rp" data-p="fireflies"></canvas></div>';
-  if (st === 'vulkan') return '<div class="room vulkan"><div class="sky"></div><div class="crater"></div><div class="volcano"></div><div class="ground"></div><div class="lavaline"></div><i class="floor"></i><canvas class="rp" data-p="embers"></canvas></div>';
-  if (st === 'buehne') return '<div class="room buehne"><div class="wall"></div><div class="spot a"></div><div class="spot b"></div><div class="shine"></div><div class="podium"></div><canvas class="rp" data-p="dust"></canvas></div>';
+  if (st === 'synth') return '<div class="room synth"><canvas class="rp" data-p="stars"></canvas><div class="sunglow"></div><div class="sun"></div><div class="mnt back"></div><div class="mnt"></div><div class="palm l"></div><div class="palm r"></div><div class="horizon"></div><i class="floor"></i><div class="sunrefl"></div><div class="fog"></div></div>';
+  if (st === 'meer') return '<div class="room meer"><div class="sky"></div><canvas class="rp" data-p="stars"></canvas><div class="moon"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="lhbeam"></div><div class="island"></div><div class="lighthouse"></div><div class="lamp"></div><div class="water"></div><div class="glint"></div><canvas class="rp" data-p="glitter"></canvas><div class="horizon"></div></div>';
+  if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><canvas class="rp" data-p="stars"></canvas><div class="planet"><i></i></div><div class="ring"></div><div class="orbit"><div class="moonlet"></div></div><canvas class="rp" data-p="rocks"></canvas><div class="beam"></div><div class="pad"></div><div class="padring"><i></i></div></div>';
+  if (st === 'vulkan') return '<div class="room vulkan"><div class="sky"></div><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div><div class="crater"></div><div class="volcano"><svg class="lava" viewBox="0 0 380 202" preserveAspectRatio="none"><defs><linearGradient id="lavaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset=".45" stop-color="#ff7a2a"/><stop offset="1" stop-color="#b3200c"/></linearGradient></defs><path d="M178 12 C176 50 160 80 150 110 S120 170 104 202"/><path d="M196 12 C200 46 214 74 222 104 S246 160 266 202"/><path d="M188 14 C190 60 186 110 192 150"/></svg></div><div class="ground"></div><div class="lavaline"></div><i class="floor"></i><canvas class="rp" data-p="embers"></canvas></div>';
+  if (st === 'buehne') return '<div class="room buehne"><div class="wall"></div><div class="stagefloor"></div><div class="spot a"></div><div class="spot b"></div><div class="spot c"></div><div class="curtain l"></div><div class="curtain r"></div><div class="valance"></div><div class="truss"></div><div class="lamps"></div><div class="shine"></div><div class="podium"></div><div class="ringwrap"><i></i></div><canvas class="rp" data-p="dust"></canvas></div>';
   return '';
 }
 
@@ -135,14 +148,14 @@ function lights() {
 const DEFAULT_THEME = 'ozean'; // Thema beim ersten Start und nach „Design zurücksetzen“
 const THEMES = {
   standard: ['Standard', { accent: 'neon', base: 'dunkel', fx: 'aurora', roomStyle: 'synth', room: true, xmas: false }],
-  weihnachten: ['Weihnachten', { accent: 'weihnachten', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: true }],
+  weihnachten: ['Weihnachten', { accent: 'weihnachten', base: 'mitternacht', fx: 'snow', roomStyle: 'buehne', room: true, xmas: true }],
   synthwave: ['Synthwave', { accent: 'sunset', base: 'lila', fx: 'grid', roomStyle: 'synth', room: true, xmas: false }],
-  frost: ['Frost', { accent: 'frost', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: false }],
+  frost: ['Frost', { accent: 'frost', base: 'mitternacht', fx: 'snow', roomStyle: 'meer', room: true, xmas: false }],
   nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'weltraum', room: true, xmas: false }],
   ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
   abendrot: ['Abendrot', { accent: 'sunset', base: 'lila', fx: 'ribbon', roomStyle: 'meer', room: true, xmas: false }],
   polarlicht: ['Polarlicht', { accent: 'aurora', base: 'schwarz', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
-  wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'wald', room: true, xmas: false }],
+  wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'none', room: true, xmas: false }],
   liquid: ['Liquid Glass', { accent: 'ozean', base: 'mitternacht', fx: 'aurora', roomStyle: 'none', room: true, xmas: false, glass: true, glassStyle: 'liquid' }],
 };
 const themeActive = (k) => Object.entries({ glassStyle: 'classic', ...THEMES[k][1] }).every(([a, b]) => (a === 'roomStyle' ? roomStyle() === b : a === 'xmas' ? !!S.xmas === b : a === 'room' ? true : a === 'glass' ? (S.glass !== false) === b : a === 'glassStyle' ? (S.glassStyle || 'classic') === b : (S[a] || { accent: 'neon', base: 'dunkel', fx: 'aurora' }[a]) === b));
