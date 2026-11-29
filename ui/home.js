@@ -220,7 +220,8 @@ async function mountSkin(sk, name) {
   sk.innerHTML = '<span class="spin"></span>';
   let data = null;
   const useUuid = !S.playerName && account && account.uuid;
-  try { data = await call('mc:skin', useUuid ? { uuid: account.uuid } : { name }, true); } catch {}
+  try { data = await homeLibrarySkin(); } catch {}
+  if (!data) { try { data = await call('mc:skin', useUuid ? { uuid: account.uuid } : { name }, true); } catch {} }
   if (view !== 'home' || !document.body.contains(sk)) return;
   if (!window.skinview3d || !data || !data.skin) { sk.innerHTML = '<div class="noskin">Skin konnte nicht geladen werden.' + (data ? '' : '<br><br>Prüfe den Spielernamen unter Optionen.') + '</div>'; return; }
   sk.innerHTML = '';

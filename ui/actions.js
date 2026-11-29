@@ -271,10 +271,12 @@ document.addEventListener('drop', (e) => {
 async function dropFiles(fileList) {
   const paths = [...fileList].map((f) => api.pathForFile(f)).filter(Boolean);
   if (!paths.length) return;
+  const pngs = paths.filter((p) => /\.png$/i.test(p));
+  if (pngs.length) { await dropSkins(pngs); if (pngs.length === paths.length) return; }
   let items;
   try { items = await call('files:classify', paths, true); } catch { return; }
   const packs = items.filter((i) => i.kind === 'pack'), files = items.filter((i) => i.kind === 'file');
-  if (!packs.length && !files.length) { toast('Nur .jar-, .zip- und .mrpack-Dateien werden unterstützt', true); return; }
+  if (!packs.length && !files.length) { toast('Nur .jar-, .zip-, .mrpack- und Skin-.png-Dateien werden unterstützt', true); return; }
   if (files.length && (!cur || view !== 'inst')) toast('Öffne zuerst eine Instanz, um Mods hinzuzufügen', true);
   else if (files.length) {
     try {

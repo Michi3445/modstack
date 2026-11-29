@@ -19,7 +19,7 @@ function setTab(t) { if (view !== 'inst') setView('inst'); tab = t; renderHead()
 function openPackSettings(i) { tab = 'settings'; select(i); $('#content').scrollTop = 0; }
 $('#packSettingsBtn').onclick = () => openPackSettings(cur);
 function showPacks() { setView('packs'); }
-function markView(v) { if (v !== 'home') { disposeHomeFriendSkins(); if (skinViewer) { try { skinViewer.dispose(); } catch {} skinViewer = null; } } if (v !== 'friends') { activeFriendChat = undefined; friendShareInstance = undefined; } view = v; document.querySelectorAll('.ri[data-v]').forEach((r) => r.classList.toggle('on', r.dataset.v === v)); $('#side').style.display = v === 'home' || v === 'friends' ? 'none' : ''; }
+function markView(v) { if (v !== 'home') { disposeHomeFriendSkins(); if (skinViewer) { try { skinViewer.dispose(); } catch {} skinViewer = null; } } if (v !== 'skins') disposeSkinPreview(); if (v !== 'friends') { activeFriendChat = undefined; friendShareInstance = undefined; } view = v; document.querySelectorAll('.ri[data-v]').forEach((r) => r.classList.toggle('on', r.dataset.v === v)); $('#side').style.display = v === 'home' || v === 'friends' || v === 'skins' ? 'none' : ''; }
 function setView(v) { markView(v); renderList(); renderHead(); render(); }
 document.querySelectorAll('.ri[data-v]').forEach((r) => r.onclick = () => setView(r.dataset.v));
 
@@ -102,6 +102,7 @@ function render() {
   const c = $('#content');
   if (view === 'packs') return renderPacks();
   if (view === 'home') return renderHome();
+  if (view === 'skins') return renderSkins();
   if (view === 'friends') {
     if (!friendShareInstance && messenger?.panel.isConnected) return activeFriendChat ? activeFriendChat.refresh() : messenger.refresh();
     return renderFriends();

@@ -362,6 +362,7 @@ const syncLocal = require('./sync-local')({
 });
 require('./friends')(ipcMain, app.getPath('userData'), readMinecraftAccount, buildShareCode, notifyFriendChat,
   friendPresenceOptions, runningModstackPack, { local: syncLocal, enabled: () => appSettings().packSync !== false, screenshots: () => appSettings().screenshotsEnabled !== false });
+require('./skins')({ ipc: ipcMain, userData: app.getPath('userData'), dialog, getWindow: () => win, shell });
 require('./instance-screenshots')({
   ipc: ipcMain, instDir, readInst, cache: path.join(app.getPath('userData'), 'screenshot-cache'),
   settings: appSettings, nativeImage, clipboard, shell,
