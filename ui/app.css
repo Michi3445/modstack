@@ -955,14 +955,6 @@
   .room.meer .water { background: linear-gradient(to bottom, color-mix(in srgb, var(--c1) 26%, #06162a), #020a16 55%, #01050c); }
   .room.vulkan .volcano { position: absolute; left: 58%; width: 420px; margin-left: -210px; top: calc(var(--hz, 63%) - 210px); height: 212px; }
   .room.vulkan .volcano svg { width: 100%; height: 100%; overflow: visible; }
-  .room.vulkan .lv-glow use { fill: none; stroke: #ff3d0a; stroke-width: 10; opacity: .55; }
-  .room.vulkan .lv-core use { fill: none; stroke: url(#lavaGrad); stroke-width: 3.6; stroke-linecap: round; }
-  .room.vulkan .lv-flow use { fill: none; stroke: #fff0b0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 22 70; opacity: .8; }
-  body:not(.noanim) .room.vulkan .lv-flow use { animation: lavaRun 3.2s linear infinite; }
-  body:not(.noanim) .room.vulkan .lv-flow use:nth-child(2) { animation-duration: 3.8s; animation-delay: -1.2s; }
-  body:not(.noanim) .room.vulkan .lv-flow use:nth-child(3) { animation-duration: 4.4s; animation-delay: -2.1s; }
-  @keyframes lavaRun { to { stroke-dashoffset: -92; } }
-  body:not(.noanim) .room.vulkan .lv-glow { animation: flicker 2.2s ease-in-out infinite alternate; }
   .room.vulkan .crater { top: calc(var(--hz, 63%) - 228px); width: 150px; height: 70px; margin-left: -75px; }
 
   /* ---------- Räume: deckende Himmel und mehr Tiefe ---------- */

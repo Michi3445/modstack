@@ -13,6 +13,60 @@ const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Ari
 const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
 
 // Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
+// Vulkan: Lavaströme, die nach unten breiter werden; Glut läuft als helle und dunkle Flecken hinab
+const LAVA_STREAMS = [
+  [[181, 16], [177, 48], [168, 76], [158, 102], [147, 130], [131, 162], [114, 202]],
+  [[199, 16], [204, 46], [215, 74], [227, 100], [240, 128], [256, 164], [271, 202]],
+  [[190, 18], [192, 52], [188, 86], [192, 118], [196, 150], [190, 176], [194, 202]],
+];
+function lavaPoint(pts, u) {                              // zwei kubische Bezier-Abschnitte
+  const seg = u < 0.5 ? 0 : 1, k = seg ? (u - 0.5) * 2 : u * 2, o = seg * 3;
+  const [a, b, c, d] = [pts[o], pts[o + 1], pts[o + 2], pts[o + 3]], m = 1 - k;
+  return [m * m * m * a[0] + 3 * m * m * k * b[0] + 3 * m * k * k * c[0] + k * k * k * d[0],
+          m * m * m * a[1] + 3 * m * m * k * b[1] + 3 * m * k * k * c[1] + k * k * k * d[1]];
+}
+function drawLava(ctx, w, h, t) {
+  const sx = w / 380, sy = h / 202, sc = Math.min(sx, sy);
+  LAVA_STREAMS.forEach((pts, n) => {
+    const len = 1, speed = 0.9 + n * 0.17;
+    // 1. weicher Glutschein
+    ctx.globalCompositeOperation = 'lighter';
+    for (let u = 0; u <= len; u += 0.02) {
+      const [x, y] = lavaPoint(pts, u), r = (4 + u * 10) * sc;
+      const g = ctx.createRadialGradient(x * sx, y * sy, 0, x * sx, y * sy, r * 2.4);
+      g.addColorStop(0, 'rgba(255,90,20,0.16)'); g.addColorStop(1, 'rgba(255,40,10,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * sx, y * sy, r * 2.4, 0, 6.283); ctx.fill();
+    }
+    // 2. Strom mit fließender Glut (hell = flüssig, dunkel = erkaltete Kruste)
+    ctx.globalCompositeOperation = 'source-over';
+    for (let u = 0; u <= len; u += 0.0045) {
+      const [x, y] = lavaPoint(pts, u);
+      const r = (1.1 + u * 4.2) * sc * (1 + 0.12 * Math.sin(u * 40 + n));
+      const flow = 0.5 + 0.5 * Math.sin(u * 34 - t * 2.4 * speed + n * 2);
+      const flow2 = 0.5 + 0.5 * Math.sin(u * 13 - t * 1.3 * speed + n);
+      const heat = Math.min(1, (0.35 + 0.65 * flow * flow2) * (1.15 - u * 0.35));
+      const R = 150 + 105 * heat, G = 25 + 200 * heat ** 1.6, B = 8 + 110 * heat ** 4;
+      ctx.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
+      ctx.beginPath(); ctx.arc(x * sx, y * sy, r, 0, 6.283); ctx.fill();
+    }
+    // 3. helle Kernlinie, die mitfließt
+    ctx.globalCompositeOperation = 'lighter';
+    for (let u = 0; u <= len; u += 0.006) {
+      const [x, y] = lavaPoint(pts, u);
+      const flow = Math.max(0, Math.sin(u * 34 - t * 2.4 * speed + n * 2)) ** 3;
+      ctx.globalAlpha = 0.5 * flow; ctx.fillStyle = '#fff2b0';
+      ctx.beginPath(); ctx.arc(x * sx, y * sy, (0.6 + u * 1.2) * sc, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // 4. kleine Glutpfütze am Ende
+    const [ex, ey] = lavaPoint(pts, len), pr = (14 + n * 2) * sc;
+    const pg = ctx.createRadialGradient(ex * sx, ey * sy, 0, ex * sx, ey * sy, pr);
+    pg.addColorStop(0, 'rgba(255,170,60,0.55)'); pg.addColorStop(1, 'rgba(255,60,20,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(ex * sx, ey * sy, pr, pr * 0.35, 0, 0, 6.283); ctx.fill();
+  });
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 // Meer: weiche, flackernde Mondspiegelung aus vielen kurzen Lichtstreifen und ruhige Wellenlichter
 function drawSea(ctx, cv, w, h, t, parts) {
   const hz = parseFloat(getComputedStyle(cv.parentElement).getPropertyValue('--hz')) || h * 0.63;
@@ -56,6 +110,7 @@ function roomParticles(cv, kind) {
     glitter: { n: 1 / 5000, top: 0.66, color: () => (Math.random() < 0.3 ? c1 : '#fff8e0') },
     rocks: { n: 1 / 60000, top: 0.05, color: () => '#6b6f86' },
     sea: { n: 1 / 9000, top: 0.66, color: () => '#ffffff' },
+    lava: { n: 0, top: 0, color: () => '#fff' },
     embers: { n: 1 / 9000, top: 0, color: () => (Math.random() < 0.5 ? '#ffb347' : '#ff6a2a') },
     dust: { n: 1 / 9000, top: 0, color: () => '#ffffff' },
   }[kind] || { n: 1 / 4000, top: 0, color: () => '#fff' };
@@ -78,6 +133,7 @@ function roomParticles(cv, kind) {
     ctx.clearRect(0, 0, w, h);
     const hzNow = horizon(now);
     if (kind === 'sea') { drawSea(ctx, cv, w, h, t, parts); return; }
+    if (kind === 'lava') { drawLava(ctx, w, h, t); return; }
     for (const q of parts) {
       let a;
       if (kind === 'stars') { if (q.y > hzNow - 6) { q.y = Math.random() * (hzNow - 10); } a = (0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p))) * Math.min(1, (hzNow - q.y) / 60); }
@@ -161,7 +217,7 @@ function roomHTML() {
   if (st === 'synth') return '<div class="room synth"><canvas class="rp" data-p="stars"></canvas><div class="sunglow"></div><div class="sun"></div><div class="mnt back"></div><div class="mnt"></div><div class="palm l"></div><div class="palm r"></div><div class="horizon"></div><i class="floor"></i><div class="sunrefl"></div><div class="fog"></div></div>';
   if (st === 'meer') return '<div class="room meer"><canvas class="rp" data-p="stars"></canvas><div class="halo"></div><div class="moon"><i></i></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><svg class="coast" viewBox="0 0 1000 60" preserveAspectRatio="none"><path class="far" d="M0 60 L0 38 C60 30 110 22 170 28 C230 34 260 16 330 20 C400 24 430 40 520 42 L1000 46 L1000 60 Z"/><path class="near" d="M560 60 L560 50 C640 40 700 30 780 36 C850 41 900 30 1000 34 L1000 60 Z"/></svg><div class="lhbeam"></div><div class="island"></div><div class="lighthouse"></div><div class="lamp"></div><div class="water"></div><canvas class="rp" data-p="sea"></canvas><div class="horizon"></div></div>';
   if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><div class="galaxy"></div><canvas class="rp" data-p="stars"></canvas><div class="ring back"></div><div class="planet"><i></i><b></b></div><div class="ring front"></div><div class="orbit"><div class="moonlet"></div></div><canvas class="rp" data-p="rocks"></canvas><div class="beam"></div><div class="pad"></div><svg class="padring" viewBox="0 0 300 56"><ellipse class="dash" cx="150" cy="28" rx="146" ry="25"/><ellipse class="dash2" cx="150" cy="28" rx="120" ry="19"/></svg></div>';
-  if (st === 'vulkan') return '<div class="room vulkan"><div class="glowsky"></div><svg class="range far" viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0 120 L0 70 L60 40 L110 66 L180 22 L240 58 L300 34 L370 72 L430 30 L500 60 L560 18 L640 64 L700 36 L780 70 L840 28 L920 62 L1000 40 L1000 120 Z"/></svg><svg class="range near" viewBox="0 0 1000 90" preserveAspectRatio="none"><path d="M0 90 L0 50 L90 24 L160 52 L250 30 L330 64 L700 66 L780 26 L860 48 L940 20 L1000 44 L1000 90 Z"/></svg><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div><div class="crater"></div><div class="volcano"><svg viewBox="0 0 380 202" preserveAspectRatio="none"><defs><linearGradient id="vgBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a120c"/><stop offset=".35" stop-color="#1e0907"/><stop offset="1" stop-color="#090203"/></linearGradient><linearGradient id="lavaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe38a"/><stop offset=".35" stop-color="#ff8a2a"/><stop offset="1" stop-color="#c2260e"/></linearGradient><filter id="lavaBlur" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="3.5"/></filter><path id="lv1" d="M181 16 C177 48 168 76 158 102 C147 130 131 162 114 202"/><path id="lv2" d="M199 16 C204 46 215 74 227 100 C240 128 256 164 271 202"/><path id="lv3" d="M190 18 C192 52 188 86 193 118 C196 140 194 156 197 170"/></defs><path d="M0 202 C70 176 112 128 138 70 C150 42 160 24 168 15 C180 11 200 11 212 15 C220 24 230 42 242 70 C268 128 310 176 380 202 Z" fill="url(#vgBody)"/><path d="M168 15 C180 11 200 11 212 15" fill="none" stroke="#ff9a3c" stroke-width="3" opacity=".9" filter="url(#lavaBlur)"/><g class="lv-glow" filter="url(#lavaBlur)"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-core"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-flow"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g></svg></div><div class="lavalake"></div><div class="ground"></div>' + lavaCracks() + '<div class="lavaline"></div><canvas class="rp" data-p="embers"></canvas></div>';
+  if (st === 'vulkan') return '<div class="room vulkan"><div class="glowsky"></div><svg class="range far" viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0 120 L0 70 L60 40 L110 66 L180 22 L240 58 L300 34 L370 72 L430 30 L500 60 L560 18 L640 64 L700 36 L780 70 L840 28 L920 62 L1000 40 L1000 120 Z"/></svg><svg class="range near" viewBox="0 0 1000 90" preserveAspectRatio="none"><path d="M0 90 L0 50 L90 24 L160 52 L250 30 L330 64 L700 66 L780 26 L860 48 L940 20 L1000 44 L1000 90 Z"/></svg><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div><div class="crater"></div><div class="volcano"><svg viewBox="0 0 380 202" preserveAspectRatio="none"><defs><linearGradient id="vgBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a120c"/><stop offset=".35" stop-color="#1e0907"/><stop offset="1" stop-color="#090203"/></linearGradient><linearGradient id="lavaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe38a"/><stop offset=".35" stop-color="#ff8a2a"/><stop offset="1" stop-color="#c2260e"/></linearGradient><filter id="lavaBlur" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="3.5"/></filter><path id="lv1" d="M181 16 C177 48 168 76 158 102 C147 130 131 162 114 202"/><path id="lv2" d="M199 16 C204 46 215 74 227 100 C240 128 256 164 271 202"/><path id="lv3" d="M190 18 C192 52 188 86 193 118 C196 140 194 156 197 170"/></defs><path d="M0 202 C70 176 112 128 138 70 C150 42 160 24 168 15 C180 11 200 11 212 15 C220 24 230 42 242 70 C268 128 310 176 380 202 Z" fill="url(#vgBody)"/><path d="M168 15 C180 11 200 11 212 15" fill="none" stroke="#ff9a3c" stroke-width="3" opacity=".9" filter="url(#lavaBlur)"/></svg><canvas class="rp" data-p="lava"></canvas></div><div class="lavalake"></div><div class="ground"></div>' + lavaCracks() + '<div class="lavaline"></div><canvas class="rp" data-p="embers"></canvas></div>';
   if (st === 'buehne') return '<div class="room buehne"><div class="wall"></div><div class="stagefloor"></div><div class="spot a"></div><div class="spot b"></div><div class="spot c"></div><div class="curtain l"></div><div class="curtain r"></div><div class="valance"></div><div class="truss"></div><div class="lamps"></div><div class="shine"></div><div class="podium"></div><svg class="rimlights" viewBox="0 0 320 64"><ellipse class="glow" cx="160" cy="31" rx="155" ry="28"/><ellipse class="bulbs" cx="160" cy="31" rx="155" ry="28"/></svg><canvas class="rp" data-p="dust"></canvas></div>';
   return '';
 }
