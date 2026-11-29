@@ -3,7 +3,7 @@ const path = require('node:path');
 const MOD_ID = /^[A-Za-z0-9]{4,32}$/;
 
 module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, newInstId, saveNewInst, instanceWork,
-  kindOf, entryPath, resolveLoaderVersion, fetchVersion, download, history, backups, fetchIcons = async () => ({}), packIcon = () => ({}) }) {
+  kindOf, entryPath, resolveLoaderVersion, fetchVersion, download, history, backups, fetchIcons = async () => ({}), packIcon = () => ({}), report = () => {} }) {
   function read(id) {
     if (typeof id !== 'string' || id === '.' || id === '..' || /[\\/:]/.test(id)) throw new Error('Ungültige Instanz.');
     const inst = readInst(id);
@@ -71,8 +71,21 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
     };
   }
   async function stageFiles(stage, items, pack) {
-    const out = [];
-    for (const [index, [projectId, mod]] of items.entries()) {
+    const out = new Array(items.length);
+    let next = 0, done = 0;
+    if (items.length) report(`Lade Mods für „${pack.name}“ 0 von ${items.length} …`);
+    // Vier Dateien gleichzeitig: deutlich schneller als eine nach der anderen
+    await Promise.all(Array.from({ length: Math.min(4, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next++;
+        out[index] = await stageOne(stage, index, items[index], pack);
+        report(`Lade Mods für „${pack.name}“ ${++done} von ${items.length} …`);
+      }
+    }));
+    return out;
+  }
+  async function stageOne(stage, index, [projectId, mod], pack) {
+    {
       const version = await fetchVersion(mod.versionId);
       if (version.id !== mod.versionId || version.project_id !== projectId || !version.game_versions?.includes(pack.mc) ||
           (mod.kind === 'mod' && !version.loaders?.includes(pack.loader) &&
@@ -86,9 +99,8 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
       entryPath('validation', next);
       const file = path.join(stage, String(index));
       await download(record, file);
-      out.push({ file, next });
+      return { file, next };
     }
-    return out;
   }
   function ref(key, pack, account, optional) {
     return { packId: key, account, revision: pack.revision, chat: pack.chat, role: pack.owner === account ? 'owner' : 'member',

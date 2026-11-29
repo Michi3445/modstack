@@ -1,9 +1,25 @@
 {
-  "version": "1.32.3",
+  "version": "1.33.0",
   "changes": [
     {
-      "title": "Suche bleibt, wo sie ist",
-      "text": "Nach dem Installieren springt die Ergebnisliste nicht mehr nach oben. Die Suchleiste bleibt beim Scrollen oben sichtbar."
+      "title": "Kein endloses Laden mehr",
+      "text": "Hängt eine Verbindung, bricht Modstack nach kurzer Zeit mit einer klaren Meldung ab, statt ewig zu laden. Beitreten und Übernehmen von gemeinsamen Packs blockieren nicht mehr den Chat und die Freundesliste."
+    },
+    {
+      "title": "Gemeinsame Packs viel schneller",
+      "text": "Beim Beitreten werden vier Mods gleichzeitig geladen, und du siehst, wie viele schon fertig sind."
+    },
+    {
+      "title": "Teilen neu gestaltet",
+      "text": "Das Teilen-Fenster zeigt vier klare Wege: Zusammen spielen (empfohlen), einmal im Chat schicken, Code kopieren oder als Datei speichern. Jeder Weg erklärt in einem Satz, was passiert."
+    },
+    {
+      "title": "Importieren neu gestaltet",
+      "text": "Code einfügen, Datei öffnen oder Packs von Freunden: alles an einem Ort. Modstack zeigt sofort, ob ein Code erkannt wurde."
+    },
+    {
+      "title": "Chat-Karten klarer",
+      "text": "Im Chat steht jetzt dabei, ob es eine Modpack-Kopie oder ein gemeinsames Pack ist, mit einem einzigen Knopf zum Installieren oder Beitreten."
     }
   ]
 }

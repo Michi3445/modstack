@@ -32,7 +32,7 @@
     <div id="list"></div>
     <div id="sideFoot">
       <button class="primary" id="newBtn">+ Neue Instanz</button>
-      <button class="ghost" id="cfBtn">Importieren (Code oder Datei)</button>
+      <button class="ghost" id="cfBtn">Importieren (Code, Datei, Freunde)</button>
     </div>
   </div>
   <div id="main">
@@ -90,17 +90,26 @@
   <div class="df"><button class="ghost" id="nCancel">Abbrechen</button><button class="primary" id="nOk">Erstellen</button></div>
 </dialog>
 
-<dialog id="cfDlg">
-  <div class="dh">Importieren</div>
+<dialog id="cfDlg" class="share-dlg">
+  <div class="dh">Modpack hinzufügen</div>
   <div class="db">
-    <p>Füge einen Modstack-Code von einem Freund ein (beginnt mit MS1-). Oder einen CurseForge-Code: In der CurseForge-App beim Profil auf „Teilen“ klicken, diese Codes gelten 7 Tage.</p>
-    <label>Code</label>
-    <input id="cfCode" placeholder="Modstack-Code (MS1-...) oder CurseForge-Code" spellcheck="false">
+    <div class="share-opt">
+      <div class="so-ico">🔗</div>
+      <div class="so-txt"><b>Code einfügen</b><p>Ein Modstack-Code von einem Freund (beginnt mit MS1-) oder ein CurseForge-Code (CurseForge-App → Profil → Teilen, gilt 7 Tage).</p>
+        <div class="so-line"><input id="cfCode" placeholder="Code hier einfügen" spellcheck="false"><button class="primary" id="cfOk">Hinzufügen</button></div><small id="cfHint"></small></div>
+    </div>
+    <div class="share-opt">
+      <div class="so-ico">📂</div>
+      <div class="so-txt"><b>Datei öffnen</b><p>.mrpack (Modrinth, Prism, Modstack) oder .zip (CurseForge). Du kannst die Datei auch einfach ins Fenster ziehen.</p></div>
+      <button class="ghost" id="cfZip">Datei wählen</button>
+    </div>
+    <div class="share-opt">
+      <div class="so-ico">👥</div>
+      <div class="so-txt"><b>Von Freunden</b><p>Packs, die dir jemand in Modstack geschickt hat, findest du im Chat mit ihm unter „Geteilt“.</p></div>
+      <button class="ghost" id="cfFriends">Zu den Freunden</button>
+    </div>
   </div>
-  <div class="df">
-    <button class="ghost left" id="cfZip">Datei wählen (.mrpack / .zip) ...</button>
-    <button class="ghost" id="cfCancel">Abbrechen</button><button class="primary" id="cfOk">Importieren</button>
-  </div>
+  <div class="df"><button class="ghost" id="cfCancel">Abbrechen</button></div>
 </dialog>
 
 <dialog id="setDlg">
@@ -135,23 +144,35 @@
   </div>
 </dialog>
 
-<dialog id="shareDlg">
-  <div class="dh">Instanz teilen</div>
+<dialog id="shareDlg" class="share-dlg">
+  <div class="dh">Modpack teilen</div>
   <div class="db">
     <div class="ichead"><div class="ava big" id="shAva"></div><div><b id="shName"></b><p id="shInfo" style="margin:4px 0 0;color:var(--muted);font-size:12px"></p></div></div>
-    <div class="shopt">
-      <h4>Als Code</h4>
-      <p>Kopieren und zum Beispiel in Discord schicken. Dein Freund fügt ihn in Modstack unter „Importieren“ ein. Enthält Version, Loader und alle Modrinth-Mods, Ressourcenpakete und Shader.</p>
-      <textarea id="shCode" rows="3" readonly spellcheck="false"></textarea>
-      <div class="shrow"><span id="shSkip" class="shskip"></span><button class="primary" id="shCopy">Code kopieren</button></div>
+    <h5 class="share-sec">Mit Freunden in Modstack</h5>
+    <div class="share-opt rec">
+      <div class="so-ico">👥</div>
+      <div class="so-txt"><b>Zusammen spielen <span class="so-badge">Empfohlen</span></b><p>Ihr habt immer dieselben Mods. Ändert jemand etwas, übernehmen es die anderen mit einem Klick.</p><small id="shSyncState"></small></div>
+      <button class="primary" id="shSyncBtn">Freund oder Gruppe wählen</button>
     </div>
-    <div class="shopt">
-      <h4>Als Datei (.mrpack)</h4>
-      <p>Standardformat, das auch Modrinth, Prism und andere Launcher öffnen. Enthält zusätzlich Mods, die nicht auf Modrinth sind.</p>
-      <div class="shrow"><label class="check" style="margin:0"><input type="checkbox" id="shCfg" checked> Einstellungen der Mods (config) mitnehmen</label><button class="ghost" id="shFile">Datei speichern ...</button></div>
+    <div class="share-opt">
+      <div class="so-ico">✉️</div>
+      <div class="so-txt"><b>Einmal im Chat schicken</b><p>Dein Freund bekommt eine Kopie. Spätere Änderungen kommen nicht automatisch bei ihm an.</p></div>
+      <button class="ghost" id="shFriend">Freund wählen</button>
+    </div>
+    <h5 class="share-sec">Außerhalb von Modstack</h5>
+    <div class="share-opt">
+      <div class="so-ico">🔗</div>
+      <div class="so-txt"><b>Code kopieren</b><p>Zum Schicken über Discord oder WhatsApp. Dein Freund fügt ihn in Modstack unter „Importieren“ ein.</p><small id="shSkip"></small></div>
+      <button class="ghost" id="shCopy">Code kopieren</button>
+      <textarea id="shCode" hidden readonly spellcheck="false"></textarea>
+    </div>
+    <div class="share-opt">
+      <div class="so-ico">💾</div>
+      <div class="so-txt"><b>Als Datei speichern</b><p>Eine .mrpack-Datei, die auch Modrinth, Prism und andere Launcher öffnen. Enthält auch Mods, die nicht auf Modrinth sind.</p><label class="check so-check"><input type="checkbox" id="shCfg" checked> Mod-Einstellungen (config) mitnehmen</label></div>
+      <button class="ghost" id="shFile">Datei speichern</button>
     </div>
   </div>
-  <div class="df"><button class="ghost left" id="shFriend">An Freund senden …</button><button class="ghost" id="shClose">Schließen</button></div>
+  <div class="df"><button class="ghost" id="shClose">Schließen</button></div>
 </dialog>
 
 <dialog id="askDlg">

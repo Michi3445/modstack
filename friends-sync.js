@@ -58,7 +58,7 @@ function releaseNote(before, after) {
   return `Pack aktualisiert: +${plus} Dateien, ${update} geändert, −${minus} Dateien`;
 }
 
-module.exports = function registerSync({ handle, db, uid, chatId, readLinks, send, groupSend, enabled, local }) {
+module.exports = function registerSync({ handle, handleFree = handle, enqueue = (fn) => fn(), db, uid, chatId, readLinks, send, groupSend, enabled, local }) {
   const packPath = (key) => {
     if (typeof key !== 'string' || !PACK_ID.test(key)) throw new Error('Ungültige Pack-ID.');
     return '/syncPacks/' + key;
@@ -132,10 +132,13 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     return summaryFor(key, value);
   });
 
-  handle('sync:join', async ({ key, chat, optional } = {}) => {
-    const account = auth();
-    const { value } = await read(key);
-    if (value.chat !== chat) throw new Error('Diese Karte gehört zu einem anderen Chat.');
+  handleFree('sync:join', async ({ key, chat, optional } = {}) => {
+    const { account, value } = await enqueue(async () => {
+      const account = auth();
+      const { value } = await read(key);
+      if (value.chat !== chat) throw new Error('Diese Karte gehört zu einem anderen Chat.');
+      return { account, value };
+    });
     return local.join(key, value, account, optional);
   });
 
@@ -187,11 +190,14 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     return summaryFor(ref.packId, next);
   });
 
-  handle('sync:apply', async ({ id, revision, optional } = {}) => {
-    const account = auth();
-    const ref = localSync(id, account);
-    const { value } = await read(ref.packId);
-    if (value.revision !== revision) throw new Error('Es gibt eine neuere Pack-Version. Prüfe die Änderungen erneut.');
+  handleFree('sync:apply', async ({ id, revision, optional } = {}) => {
+    const { account, ref, value } = await enqueue(async () => {
+      const account = auth();
+      const ref = localSync(id, account);
+      const { value } = await read(ref.packId);
+      if (value.revision !== revision) throw new Error('Es gibt eine neuere Pack-Version. Prüfe die Änderungen erneut.');
+      return { account, ref, value };
+    });
     return local.apply(id, ref.packId, value, account, optional ?? ref.optional);
   });
 

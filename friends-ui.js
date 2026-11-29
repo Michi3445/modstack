@@ -666,9 +666,17 @@ function openFriendChat(entry, stage, back, remove, membersDialog) {
   let before, loadedShared = false, loadingShared = false;
 
   function renderPack(bubble, row) {
+    bubble.classList.add('ps-chat');
+    const tag = document.createElement('span'); tag.className = 'ps-chat-tag copy';
+    tag.textContent = row.invite?.method === 'essential' ? '🎮 Essential-Einladung' : row.invite?.method === 'server' ? '🖥️ Server-Einladung' : '📦 Modpack-Kopie';
     const title = document.createElement('strong');
-    title.textContent = (row.invite?.method === 'essential' ? 'Essential-Einladung' : row.invite?.method === 'server' ? 'Server-Einladung' : 'Modpack') + ' · ' + row.title;
-    bubble.append(title);
+    title.textContent = row.title;
+    bubble.append(tag, title);
+    if (!row.invite && !row.mine) {
+      const explain = document.createElement('small'); explain.className = 'ps-explain';
+      explain.textContent = 'Eine einmalige Kopie. Klick auf „Installieren“, dann ist sie bei dir unter Instanzen.';
+      bubble.append(explain);
+    }
     if (row.invite) {
       const instructions = document.createElement('small');
       if (row.invite.method === 'essential') {
@@ -692,10 +700,10 @@ function openFriendChat(entry, stage, back, remove, membersDialog) {
     if (!row.mine) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'ghost';
-      button.textContent = 'Als Instanz importieren';
+      button.className = 'primary';
+      button.textContent = 'Installieren';
       button.onclick = async () => {
-        if (busy || !await ask({ title: 'Modpack importieren?', text: `„${row.title}“ wird als neue Instanz angelegt.`, okText: 'Importieren' })) return;
+        if (busy || !await ask({ title: '„' + row.title + '“ installieren?', text: 'Modstack legt das Pack als neue Instanz an und lädt alle Mods herunter.', okText: 'Installieren' })) return;
         await cfRun('share:importCode', row.content);
       };
       bubble.append(button);

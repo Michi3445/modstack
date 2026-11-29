@@ -83,10 +83,39 @@ function notifyFriendChat({ arrived, unread, contactsChanged, requested = 0, req
 
 // ---------- Hilfsfunktionen ----------
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+// Netzwerk mit Zeitlimit: Kommt idleMs lang nichts an, wird abgebrochen statt endlos zu laden.
+async function fetchBody(url, options = {}, idleMs = 30000) {
+  const controller = new AbortController();
+  const outer = options.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener('abort', () => controller.abort(outer.reason), { once: true });
+  }
+  let timer, stalled = false;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { stalled = true; controller.abort(); }, idleMs); };
+  arm();
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    if (!response.ok) { await response.body?.cancel().catch(() => {}); return { response, buffer: null }; }
+    const chunks = [];
+    const reader = response.body.getReader();
+    for (;;) {
+      arm();
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(Buffer.from(value));
+    }
+    return { response, buffer: Buffer.concat(chunks) };
+  } catch (error) {
+    if (stalled) throw new Error('Keine Antwort von ' + new URL(url).host + '. Prüfe deine Internetverbindung und versuche es noch einmal.');
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
 async function getJson(url, signal) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal });
-  if (!r.ok) throw new Error(`HTTP ${r.status} bei ${url}`);
-  return r.json();
+  const { response, buffer } = await fetchBody(url, { headers: { 'User-Agent': UA }, signal }, 20000);
+  if (!response.ok) throw new Error(`HTTP ${response.status} bei ${url}`);
+  return JSON.parse(buffer.toString('utf8'));
 }
 
 // Kurzer Zwischenspeicher für Modrinth-Abfragen (Suche, Detailseiten): Zurückspringen ist sofort da
@@ -102,9 +131,8 @@ function cachedJson(url, signal, ttl = 5 * 60000) {
 }
 
 async function download(url, dest, sha1) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA } });
+  const { response: r, buffer: buf } = await fetchBody(url, { headers: { 'User-Agent': UA } });
   if (!r.ok) throw new Error(`Download fehlgeschlagen (${r.status}): ${url}`);
-  const buf = Buffer.from(await r.arrayBuffer());
   if (sha1) {
     const h = crypto.createHash('sha1').update(buf).digest('hex');
     if (h !== sha1) throw new Error('Pruefsumme stimmt nicht: ' + path.basename(dest));
@@ -358,7 +386,7 @@ ipcMain.handle('instances:rescanMods', (id) => instanceWork(id, () => reconcileM
 const syncLocal = require('./sync-local')({
   readInst, saveInst, instDir, instRoot, newInstId, saveNewInst, instanceWork, kindOf, entryPath,
   resolveLoaderVersion, fetchVersion: (id) => getJson(`${MR}/version/${encodeURIComponent(id)}`),
-  download: downloadModrinth, history, backups,
+  download: downloadModrinth, history, backups, report: (text) => status(text),
   // Mod-Bilder: Modrinth-Projekte gesammelt abfragen (bis 100 pro Anfrage)
   fetchIcons: async (ids) => {
     const out = {};
@@ -627,9 +655,8 @@ async function downloadModrinth(file, dest) {
   if (url.origin !== 'https://cdn.modrinth.com' || url.username || url.password || !/^[a-f\d]{40}$/i.test(checksum || '')) {
     throw new Error('Die Modrinth-Datei hat keine gültige Download-Adresse oder Prüfsumme.');
   }
-  const response = await fetch(url, { redirect: 'error', headers: { 'User-Agent': UA } });
+  const { response, buffer: payload } = await fetchBody(url, { redirect: 'error', headers: { 'User-Agent': UA } });
   if (!response.ok) throw new Error('Download fehlgeschlagen (' + response.status + ')');
-  const payload = Buffer.from(await response.arrayBuffer());
   if (crypto.createHash('sha1').update(payload).digest('hex') !== checksum.toLowerCase()) throw new Error('Die Prüfsumme der Modrinth-Datei stimmt nicht.');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, payload, { flag: 'wx' });
@@ -1166,9 +1193,9 @@ function readZip(buf) {
 const CFW = 'https://www.curseforge.com/api/v1/mods';
 
 async function fetchBuf(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return Buffer.from(await r.arrayBuffer());
+  const { response, buffer } = await fetchBody(url, { headers: { 'User-Agent': UA } });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return buffer;
 }
 
 function parseLoader(id) {

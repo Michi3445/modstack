@@ -435,7 +435,9 @@ module.exports = function registerFriends(ipc, userData, readMinecraftAccount, b
       saveInbox(state);
     },
   });
-  require('./friends-sync')({ handle, db, uid: () => session?.uid, chatId, readLinks, send: sendMessage, groupSend, ...sync });
+  // Beitreten und Übernehmen laden viele Dateien: sie laufen neben der Warteschlange, damit Chat und Liste nicht hängen
+  const handleFree = (name, fn) => ipc.handle('friends:' + name, (input) => fn(input));
+  require('./friends-sync')({ handle, handleFree, enqueue, db, uid: () => session?.uid, chatId, readLinks, send: sendMessage, groupSend, ...sync });
 
   handle('unread', () => {
     init();

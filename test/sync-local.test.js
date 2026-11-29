@@ -21,3 +21,26 @@ test('Fehlende Mod-Bilder werden von Modrinth ergänzt', async () => {
   assert.equal(await local.fillIcons('Pack'), false); // nichts mehr offen, keine neue Anfrage
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('Beitreten lädt alle Mods (parallel) und meldet den Fortschritt', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'join-'));
+  const saved = {}; const reports = [];
+  const pack = { name: 'Gruppe', mc: '1.20.1', loader: 'fabric', loaderVersion: '0.16.9', revision: 2, chat: 'g-x', owner: 'o', manual: [], entries: {
+    AAAA: { versionId: 'va11', kind: 'mod', optional: false, title: 'A', version: '1' },
+    BBBB: { versionId: 'vb11', kind: 'mod', optional: false, title: 'B', version: '1' },
+    CCCC: { versionId: 'vc11', kind: 'mod', optional: true, title: 'C', version: '1' },
+  } };
+  const local = syncLocal({
+    readInst: (id) => JSON.parse(JSON.stringify(saved[id])), saveInst: (i) => { saved[i.id] = i; }, saveNewInst: (i) => { saved[i.id] = i; },
+    instDir: (id) => path.join(dir, id), instRoot: () => dir, newInstId: () => 'Gruppe', instanceWork: (id, fn) => fn(),
+    kindOf: (m) => m.kind, entryPath: (id, m) => path.join(dir, id, 'mods', m.file),
+    fetchVersion: async (id) => ({ id, project_id: { va11: 'AAAA', vb11: 'BBBB', vc11: 'CCCC' }[id], game_versions: ['1.20.1'], loaders: ['fabric'], version_number: '1', files: [{ primary: true, filename: id + '.jar' }] }),
+    download: async (record, file) => { await new Promise((r) => setTimeout(r, 5)); fs.writeFileSync(file, record.filename); },
+    report: (text) => reports.push(text),
+  });
+  const inst = await local.join('s-' + 'a'.repeat(32), pack, 'me', []);
+  assert.deepEqual(inst.mods.map((m) => m.file).sort(), ['va11.jar', 'vb11.jar']);
+  assert.ok(fs.existsSync(path.join(dir, 'Gruppe', 'mods', 'va11.jar')));
+  assert.equal(reports.at(-1), 'Lade Mods für „Gruppe“ 2 von 2 …');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

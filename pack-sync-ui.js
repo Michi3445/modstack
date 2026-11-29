@@ -18,21 +18,23 @@ function syncButton(label, action, primary = false) {
   return button;
 }
 
-function syncDialog(title, picker, options, selected, confirmLabel) {
+function syncDialog(title, picker, options, selected, confirmLabel, { intro = '', pickerLabel = 'Chat oder Mitglied', optionalLabel = 'Optionale Dateien', optionalHint = '' } = {}) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'sync-dialog';
     const head = document.createElement('div'); head.className = 'dh'; head.textContent = title;
     const body = document.createElement('div'); body.className = 'db';
+    if (intro) { const p = document.createElement('p'); p.className = 'sync-intro'; p.textContent = intro; body.append(p); }
     let select;
     if (picker?.length) {
-      const label = document.createElement('label'); label.textContent = 'Chat oder Mitglied';
+      const label = document.createElement('label'); label.textContent = pickerLabel;
       select = document.createElement('select');
       for (const item of picker) select.add(new Option(item.name, item.id));
       label.append(select); body.append(label);
     }
     if (options.length) {
-      const legend = document.createElement('strong'); legend.textContent = 'Optionale Dateien'; body.append(legend);
+      const legend = document.createElement('strong'); legend.textContent = optionalLabel; body.append(legend);
+      if (optionalHint) { const h = document.createElement('small'); h.className = 'sync-hint'; h.textContent = optionalHint; body.append(h); }
       const list = document.createElement('div'); list.className = 'sync-choices';
       for (const item of options) {
         const label = document.createElement('label');
@@ -63,11 +65,16 @@ async function setupPackSync(instance) {
   if (!chats.length) { toast('Füge zuerst Freunde hinzu oder tritt einer Gruppe bei.'); return; }
   const options = instance.mods.filter((m) => m.projectId && m.versionId && !m.disabled)
     .map((m) => ({ id: m.projectId, title: m.title || m.file }));
-  const choice = await syncDialog('Mit Gruppe/Freund synchronisieren', chats, options, [], 'Verknüpfen');
+  const choice = await syncDialog('Zusammen spielen: „' + instance.name + '“', chats, options, [], 'Pack teilen', {
+    intro: 'Alle in diesem Chat bekommen dieselben Mods. Jeder kann später Mods hinzufügen oder ändern, die anderen übernehmen es mit einem Klick.',
+    pickerLabel: 'Mit wem willst du spielen?',
+    optionalLabel: 'Freiwillige Mods (nicht Pflicht)',
+    optionalHint: 'Hake Mods an, die jeder selbst an- oder abwählen darf, zum Beispiel Shader oder eine Minimap. Alles andere bekommen alle.',
+  });
   if (!choice) return;
-  await work('Verknüpfe Modpack …', () => api.invoke('friends:sync:create', { id: instance.id, chat: choice.pick, optional: choice.optional }));
+  await work('Teile das Pack …', () => api.invoke('friends:sync:create', { id: instance.id, chat: choice.pick, optional: choice.optional }));
   await load(instance.id);
-  toast('Gemeinsames Pack im Chat geteilt');
+  toast('Fertig! Dein Pack ist jetzt im Chat. Deine Freunde klicken dort auf „Beitreten“.');
 }
 
 // ---------- Übersicht: Name des Chats, Zustand, Unterschiede ----------
@@ -329,15 +336,21 @@ function renderSharedSyncCard(bubble, row, chat, closeProfile = () => {}) {
   const tag = document.createElement('span'); tag.className = 'ps-chat-tag'; tag.textContent = '👥 Gemeinsames Pack';
   const title = document.createElement('strong'); title.textContent = row.title;
   const summary = document.createElement('small'); summary.textContent = 'Version ' + row.revision + ' · ' + row.summary;
-  bubble.append(tag, title, summary);
+  const explain = document.createElement('small'); explain.className = 'ps-explain';
+  explain.textContent = 'Ihr habt immer dieselben Mods. Änderungen übernimmst du mit einem Klick.';
+  bubble.append(tag, title, summary, explain);
   if (S.packSync === false) return;
-  bubble.append(syncButton('Beitreten', async () => {
+  const linkedNow = insts.find((instance) => instance.sync?.packId === row.content);
+  bubble.append(syncButton(linkedNow ? 'Öffnen' : 'Beitreten', async () => {
     closeProfile();
     const linked = insts.find((instance) => instance.sync?.packId === row.content);
     if (linked) { closeProfile(); openPackSettings(linked); return; }
     const card = await api.invoke('friends:sync:card', { key: row.content, chat });
     if (card.manual.length && !await ask({ title: 'Manuelle Dateien', text: card.manual.join('\n'), okText: 'Weiter' })) return;
-    const choice = await syncDialog('Gemeinsames Pack beitreten', [], card.optional, [], 'Beitreten');
+    const choice = await syncDialog('„' + card.name + '“ beitreten', [], card.optional, [], 'Beitreten', {
+      intro: 'Modstack legt das Pack als neue Instanz an und lädt alle Mods. Ändert jemand etwas, bekommst du oben einen Hinweis zum Übernehmen.',
+      optionalLabel: 'Freiwillige Mods', optionalHint: 'Hake an, welche du haben möchtest.',
+    });
     if (!choice) return;
     const instance = await work('Lade gemeinsames Pack …', () => api.invoke('friends:sync:join', { key: row.content, chat, optional: choice.optional }));
     await load(instance.id);

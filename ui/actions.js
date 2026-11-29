@@ -241,10 +241,20 @@ async function cfRun(ch, data) {
   try {
     const inst = await work('Importiere Profil ...', () => call(ch, data));
     if (inst) { tab = 'mods'; await load(inst.id); toast('„' + inst.name + '“ importiert'); }
-  } catch {} finally { b.disabled = false; b.textContent = 'Importieren (Code oder Datei)'; }
+  } catch {} finally { b.disabled = false; b.textContent = 'Importieren (Code, Datei, Freunde)'; }
 }
 $('#cfOk').onclick = () => { const c = $('#cfCode').value.trim().replace(/\s+/g, ''); if (!c) { $('#cfCode').focus(); return; } $('#cfCode').value = ''; cfRun(/^MS1-/i.test(c) ? 'share:importCode' : 'cf:importCode', c.replace(/^ms1-/i, 'MS1-')); };
 $('#cfCode').onkeydown = (e) => { if (e.key === 'Enter') $('#cfOk').click(); };
+// Sofort zeigen, welcher Code erkannt wurde
+$('#cfCode').oninput = () => {
+  const c = $('#cfCode').value.trim(), hint = $('#cfHint');
+  hint.className = '';
+  if (!c) hint.textContent = '';
+  else if (/^ms1-[A-Za-z0-9_-]{10,}/i.test(c.replace(/\s+/g, ''))) { hint.textContent = '✓ Modstack-Code erkannt'; hint.className = 'ok'; }
+  else if (/^[A-Za-z0-9]{6,12}$/.test(c)) { hint.textContent = '✓ Sieht aus wie ein CurseForge-Code'; hint.className = 'ok'; }
+  else { hint.textContent = 'Das sieht nicht wie ein Code aus. Ein Modstack-Code beginnt mit MS1-.'; hint.className = 'warn'; }
+};
+$('#cfFriends').onclick = () => { $('#cfDlg').close(); setView('friends'); };
 $('#cfZip').onclick = () => cfRun('cf:importZip');
 
 $('#folderBtn').onclick = () => call('instances:openFolder', cur.id);

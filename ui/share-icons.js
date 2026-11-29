@@ -14,37 +14,68 @@ async function makeServerPack(i) {
   toast('Server-Ordner erstellt: ' + result.mods + ' Mods' + (result.clientOnly ? ', ' + result.clientOnly + ' Client-Mods weggelassen' : ''));
 }
 
-let shareInst = null;
+let shareInst = null, shareCode = null;
 async function openShare(i) {
   if (!i || document.querySelector('dialog[open]')) return;
-  shareInst = i;
+  shareInst = i; shareCode = null;
   ava($('#shAva'), i); $('#shName').textContent = i.name;
-  $('#shInfo').textContent = `Minecraft ${i.mc} · ${LNAME[i.loader] || i.loader} · ${i.mods.length} Einträge`;
-  $('#shCode').value = 'Erstelle Code ...'; $('#shSkip').textContent = '';
+  $('#shInfo').textContent = `Minecraft ${i.mc} · ${LNAME[i.loader] || i.loader} · ${i.mods.length === 1 ? '1 Mod' : i.mods.length + ' Mods und Pakete'}`;
+  $('#shSkip').textContent = ''; $('#shSkip').className = '';
+  const copy = $('#shCopy'); copy.disabled = true; copy.innerHTML = '<span class="spin"></span> Wird erstellt';
+  // Gemeinsames Pack: schon verbunden oder neu verbinden
+  const syncState = $('#shSyncState'), syncBtn = $('#shSyncBtn');
+  if (i.sync && S.packSync !== false) {
+    const data = packSyncState.get(i.id);
+    syncState.textContent = '✓ Schon verbunden' + (data ? ' mit ' + chatLabel(data.chat) + ' · Version ' + data.revision : '');
+    syncState.className = 'ok';
+    syncBtn.textContent = 'Pack-Status ansehen'; syncBtn.className = 'ghost';
+  } else {
+    syncState.textContent = S.packSync === false ? 'In den Optionen ausgeschaltet (Freunde → Gemeinsame Packs).' : '';
+    syncState.className = '';
+    syncBtn.textContent = 'Freund oder Gruppe wählen'; syncBtn.className = 'primary';
+    syncBtn.disabled = S.packSync === false;
+  }
   $('#shareDlg').showModal(); document.activeElement && document.activeElement.blur();
   try {
-    const r = await call('share:code', i.id);
-    $('#shCode').value = r.code;
-    $('#shSkip').textContent = r.skipped.length ? `${r.skipped.length} Eintrag/Einträge nicht enthalten (nicht auf Modrinth): ${r.skipped.slice(0, 3).join(', ')}${r.skipped.length > 3 ? ' …' : ''}. Nutze dafür die Datei.` : `${r.included} Einträge enthalten`;
-    if (!r.iconInCode) $('#shSkip').textContent += ' · Eigenes Bild passt nicht in den Code, in der Datei ist es dabei.';
-    if (!r.skipped.length && r.iconInCode) $('#shSkip').style.color = 'var(--muted)'; else $('#shSkip').style.color = '';
-  } catch { $('#shCode').value = ''; }
+    const r = await call('share:code', i.id, true);
+    if (shareInst !== i) return;
+    shareCode = r.code; $('#shCode').value = r.code;
+    copy.disabled = false; copy.textContent = 'Code kopieren';
+    const notes = [];
+    if (r.skipped.length) notes.push(`${r.skipped.length} nicht dabei, weil nicht auf Modrinth (${r.skipped.slice(0, 2).join(', ')}${r.skipped.length > 2 ? ' …' : ''}). Nimm dafür die Datei.`);
+    if (!r.iconInCode) notes.push('Das eigene Bild passt nicht in den Code, in der Datei ist es dabei.');
+    $('#shSkip').textContent = notes.length ? notes.join(' ') : (r.included === 1 ? '✓ Der Mod ist im Code.' : '✓ Alle ' + r.included + ' Mods und Pakete sind im Code.');
+    $('#shSkip').className = notes.length ? 'warn' : 'ok';
+  } catch (error) {
+    copy.textContent = 'Nicht möglich';
+    $('#shSkip').textContent = errText(error); $('#shSkip').className = 'warn';
+  }
 }
 $('#shCopy').onclick = async () => {
-  const v = $('#shCode').value; if (!v.startsWith('MS1-')) return;
-  try { await navigator.clipboard.writeText(v); } catch { $('#shCode').select(); document.execCommand('copy'); }
+  if (!shareCode) return;
+  try { await navigator.clipboard.writeText(shareCode); } catch { const t = $('#shCode'); t.hidden = false; t.select(); document.execCommand('copy'); t.hidden = true; }
   $('#shCopy').textContent = '✓ Kopiert'; setTimeout(() => { $('#shCopy').textContent = 'Code kopieren'; }, 1800);
+  toast('Code kopiert. Jetzt einfach bei Discord oder WhatsApp einfügen.');
 };
-$('#shCode').onclick = () => $('#shCode').select();
 $('#shFile').onclick = async () => {
-  const b = $('#shFile'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Erstelle ...';
+  const b = $('#shFile'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Erstelle';
   try {
-    const r = await work('Exportiere Modpack ...', () => call('share:exportMrpack', { id: shareInst.id, includeConfig: $('#shCfg').checked }));
-    if (r) toast(`Gespeichert: ${r.linked} Downloads, ${r.embedded} Dateien eingebettet`);
+    const r = await work('Speichere Modpack-Datei …', () => call('share:exportMrpack', { id: shareInst.id, includeConfig: $('#shCfg').checked }));
+    if (r) toast(`Datei gespeichert: ${r.linked + r.embedded} Dateien`);
   } catch {}
-  b.disabled = false; b.textContent = 'Datei speichern ...';
+  b.disabled = false; b.textContent = 'Datei speichern';
 };
 $('#shClose').onclick = () => $('#shareDlg').close();
+$('#shSyncBtn').onclick = async () => {
+  const i = shareInst;
+  $('#shareDlg').close();
+  if (i.sync) { openPackSettings(i); return; }
+  try { await setupPackSync(i); }
+  catch (error) {
+    if (/anmelden|Melde dich/i.test(errText(error))) { toast('Melde dich zuerst unter Freunde an, dann kannst du Packs gemeinsam spielen.', true); setView('friends'); }
+    else toast(errText(error), true);
+  }
+};
 $('#shFriend').onclick = () => {
   friendShareInstance = shareInst.id;
   activeFriendChat = undefined;
