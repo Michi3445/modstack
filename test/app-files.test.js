@@ -38,3 +38,19 @@ test('Hauptprozess-Dateien sind gültiges JavaScript', () => {
     assert.doesNotThrow(() => new vm.Script('(function(){' + source + '\n})', { filename: file }), file);
   }
 });
+
+// Alle Oberflächen-Skripte teilen sich einen Namensraum: ein doppelter const/let-Name
+// lässt das spätere Skript komplett ausfallen (so fielen in 1.32.0 die Such-Tabs aus).
+test('Oberflächen-Skripte deklarieren keine Namen doppelt', () => {
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((file) => !file.startsWith('node_modules/'));
+  const seen = new Map();
+  for (const file of scripts) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const m of source.matchAll(/^(?:async\s+)?(const|let|class|function)\s+([A-Za-z_$][\w$]*)/gm)) {
+      const [, kind, name] = m;
+      const before = seen.get(name);
+      if (before && (kind !== 'function' || before.kind !== 'function')) assert.fail(`${name} doppelt: ${before.file} und ${file}`);
+      seen.set(name, { kind, file });
+    }
+  }
+});

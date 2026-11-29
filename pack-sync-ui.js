@@ -84,7 +84,7 @@ async function chatNames() {
 const chatLabel = (id) => { const n = chatNameCache.map.get(id); return n ? '„' + n + '“' : (String(id).startsWith('g-') ? 'deiner Gruppe' : 'deinem Freund'); };
 
 // Zustand eines verknüpften Packs in einfachen Worten
-function packState(data) {
+function syncPackState(data) {
   if (!data) return { kind: 'unknown' };
   const changes = data.added.length + data.updated.length + data.removed.length + (data.platform ? 1 : 0);
   if (data.revision > data.current) return { kind: 'behind', changes };
@@ -157,7 +157,7 @@ async function checkPackBeforeJoin(instance, optional = instance.sync.optional, 
   if (data.detached) { await load(instance.id); toast('Das Pack ist jetzt eine normale Instanz.'); return; }
   packSyncState.set(instance.id, data);
   const behind = data.revision > data.current;
-  const state = packState(data);
+  const state = syncPackState(data);
   if (!apply && state.kind === 'same' && !data.manualMissing.length) { toast('Alles gleich · Pack-Version ' + data.revision); return; }
   const ok = await packDiffDialog(data, apply
     ? { title: 'Version ' + data.revision + ' übernehmen?', okText: 'Übernehmen', danger: !!data.removed.length }
@@ -200,7 +200,7 @@ function drawPackSyncBanner() {
   const show = view === 'inst' && S.packSync !== false && cur?.sync && data;
   banner.hidden = !show;
   if (!show) return;
-  const instance = cur, state = packState(data), who = chatLabel(data.chat);
+  const instance = cur, state = syncPackState(data), who = chatLabel(data.chat);
   const title = banner.querySelector('strong'), text = banner.querySelector('.ps-txt span'), acts = banner.querySelector('.ps-acts');
   acts.replaceChildren();
   banner.className = 'ps-' + state.kind;
@@ -256,7 +256,7 @@ function renderPackSync(container, instance) {
     if (!panel.isConnected) return;
     if (data.detached) { load(instance.id); return; }
     packSyncState.set(instance.id, data);
-    const who = chatLabel(data.chat), state = packState(data);
+    const who = chatLabel(data.chat), state = syncPackState(data);
     panel.querySelector('h3').textContent = data.name;
     panel.querySelector('.ps-head small').textContent = 'mit ' + who + ' · Minecraft ' + data.mc + ' · ' + (LNAME[data.loader] || data.loader) + ' · ' + data.count + ' Dateien';
     const role = panel.querySelector('.ps-role'); role.textContent = data.owner ? 'Besitzer' : 'Mitglied';
