@@ -136,16 +136,16 @@ function starfield(cv) {
 // Lichtband: weiche, fließende Seidenbänder aus vielen feinen Wellenlinien über einem Farbverlauf
 function ribbons(cv) {
   const ctx = cv.getContext('2d');
-  let w = 0, h = 0, raf = 0, lastDraw = 0;
+  let w = 0, h = 0, raf = 0, lastDraw = 0, lastT = 0;
   const cs = getComputedStyle(document.documentElement);
   const read = (k, d) => cs.getPropertyValue(k).trim() || d;
   const c1 = read('--c1', '#22c3ee'), c2 = read('--c2', '#7b5cff'), bg0 = read('--bg0', '#0a0f1e'), bg2 = read('--bg2', '#131a30');
   const sparks = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, p: Math.random() * 6.3, v: 0.004 + Math.random() * 0.01 }));
   // Bänder: Höhe (Anteil), Amplitude, Wellenlänge, Tempo, Linienzahl, Breite, Farbe
   const bands = [
-    { y: 0.56, a: 0.09, k: 1.6, s: 0.11, n: 34, spread: 0.08, color: '#ffffff', alpha: 0.11 },
-    { y: 0.61, a: 0.07, k: 2.3, s: -0.08, n: 26, spread: 0.065, color: c1, alpha: 0.13 },
-    { y: 0.66, a: 0.11, k: 1.2, s: 0.06, n: 22, spread: 0.1, color: c2, alpha: 0.1 },
+    { y: 0.56, a: 0.09, k: 1.6, s: 0.075, n: 44, spread: 0.08, color: '#ffffff', alpha: 0.055 },
+    { y: 0.61, a: 0.07, k: 2.3, s: -0.055, n: 36, spread: 0.065, color: c1, alpha: 0.065 },
+    { y: 0.66, a: 0.11, k: 1.2, s: 0.04, n: 30, spread: 0.1, color: c2, alpha: 0.05 },
   ];
   const resize = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -153,9 +153,9 @@ function ribbons(cv) {
   };
   const draw = (now) => {
     raf = S.animations !== false ? requestAnimationFrame(draw) : 0;
-    if (raf && now - lastDraw < 1000 / (document.hasFocus() ? 30 : 10)) return;
+    if (raf && now - lastDraw < 1000 / (document.hasFocus() ? 50 : 10) - 2) return;
     lastDraw = now;
-    const t = now / 1000;
+    const t = now / 1000, dt = lastT ? Math.min(0.1, t - lastT) : 0; lastT = t;
     // Grundverlauf: oben dunkel, unten leicht in der Akzentfarbe
     const sky = ctx.createLinearGradient(0, 0, w * 0.3, h);
     sky.addColorStop(0, bg0); sky.addColorStop(0.55, bg2); sky.addColorStop(1, c1);
@@ -166,7 +166,7 @@ function ribbons(cv) {
     ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(0, 0, w, h); // etwas abdunkeln, damit Text lesbar bleibt
     // Seidenbänder
     ctx.globalCompositeOperation = 'lighter';
-    const step = Math.max(6, w / 140);
+    const step = Math.max(4, w / 220);
     const curve = (b, f, i, x, u) => h * (b.y + b.a * Math.sin(u * 6.283 * b.k / 2 + t * b.s * 6.283)
       + b.spread * f * Math.sin(u * 3.1 + t * b.s * 2.2 + i * 0.05) + 0.025 * Math.sin(u * 9 + t * 0.4 + i * 0.12));
     for (const b of bands) {
@@ -175,11 +175,18 @@ function ribbons(cv) {
       ctx.beginPath();
       for (let x = -step; x <= w + step; x += step * 2) { const y = curve(b, 0, b.n / 2, x, x / w); if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
       ctx.stroke(); ctx.restore();
-      ctx.strokeStyle = b.color; ctx.lineWidth = 1;
+      // weicher Stoffkörper zwischen oberer und unterer Kante
+      ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = b.color; ctx.filter = 'blur(8px)';
+      ctx.beginPath();
+      for (let x = -step; x <= w + step; x += step * 2) { const y = curve(b, -0.5, 0, x, x / w); if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      for (let x = w + step; x >= -step; x -= step * 2) ctx.lineTo(x, curve(b, 0.5, b.n - 1, x, x / w));
+      ctx.closePath(); ctx.fill(); ctx.restore();
+      // feine Fäden, zu den Rändern hin ausgeblendet
+      ctx.strokeStyle = b.color; ctx.lineWidth = 1.2;
       for (let i = 0; i < b.n; i++) {
         const f = i / (b.n - 1) - 0.5;              // Position im Band
-        const fade = 1 - Math.abs(f) * 1.6;         // Mitte heller
-        ctx.globalAlpha = Math.max(0, b.alpha * (0.4 + fade));
+        const fade = Math.max(0, 1 - Math.abs(f) * 2) ** 1.5; // Mitte hell, Ränder weich
+        ctx.globalAlpha = b.alpha * (0.25 + fade);
         ctx.beginPath();
         for (let x = -step; x <= w + step; x += step) {
           const u = x / w;
@@ -191,7 +198,7 @@ function ribbons(cv) {
     }
     // Glitzernde Lichtpunkte, die langsam nach oben treiben
     for (const sp of sparks) {
-      sp.y -= sp.v / 30; if (sp.y < -0.02) { sp.y = 1.02; sp.x = Math.random(); }
+      sp.y -= sp.v * dt * 1.5; if (sp.y < -0.02) { sp.y = 1.02; sp.x = Math.random(); }
       ctx.globalAlpha = 0.15 + 0.35 * Math.abs(Math.sin(t * 0.8 + sp.p));
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(sp.x * w, sp.y * h, sp.r, 0, 6.283); ctx.fill();
