@@ -391,7 +391,7 @@ let setSec = 'design', setQuery = '';
 const SET_GROUPS = [
   ['Modstack', [['general', 'Allgemein'], ['design', 'Oberfläche & Design']]],
   ['Minecraft', [['defaults', 'Modpack-Standards'], ['play', 'Spielstart'], ['keybinds', 'Tastenbelegung']]],
-  ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['about', 'Über Modstack']]],
+  ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['experimental', 'Experimentell'], ['about', 'Über Modstack']]],
 ];
 const SECS = SET_GROUPS.flatMap(([group, sections]) => sections.map(([key, label]) => [key, label, group]));
 function selectSetting(key) {

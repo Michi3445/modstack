@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain: rawIpc, shell, dialog, nativeImage, Notification, clipboard, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain: rawIpc, shell, dialog, nativeImage, Notification, clipboard, Tray, Menu, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -362,6 +362,10 @@ const syncLocal = require('./sync-local')({
 });
 require('./friends')(ipcMain, app.getPath('userData'), readMinecraftAccount, buildShareCode, notifyFriendChat,
   friendPresenceOptions, runningModstackPack, { local: syncLocal, enabled: () => appSettings().packSync !== false, screenshots: () => appSettings().screenshotsEnabled !== false });
+require('./ms-auth')({
+  ipc: ipcMain, userData: app.getPath('userData'), settings: appSettings, safeStorage, shell, clipboard,
+  onSkinChanged: () => skinCache.clear(),   // neuer Skin: zwischengespeicherte Profile neu laden
+});
 require('./skins')({ ipc: ipcMain, userData: app.getPath('userData'), dialog, getWindow: () => win, shell });
 require('./instance-screenshots')({
   ipc: ipcMain, instDir, readInst, cache: path.join(app.getPath('userData'), 'screenshot-cache'),

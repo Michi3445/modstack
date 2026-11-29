@@ -86,7 +86,7 @@ async function renderSkins() {
     </div></div>`;
   $('#skAddFile').onclick = async () => { const added = await call('skins:addFile').catch(() => []); await afterSkinsAdded(added); };
   $('#skAddPlayer').onclick = addPlayerSkin;
-  const [list, current] = await Promise.all([call('skins:list', undefined, true).catch(() => []), skinCurrent ? Promise.resolve(skinCurrent) : loadCurrentSkin()]);
+  const [list, current] = await Promise.all([call('skins:list', undefined, true).catch(() => []), skinCurrent ? Promise.resolve(skinCurrent) : loadCurrentSkin(), S.msLogin === true && !msState ? refreshMsState() : null]);
   if (view !== 'skins') return;
   skinList = list; skinCurrent = current;
   const all = allSkins();
@@ -124,7 +124,7 @@ function drawSkinStage() {
     <div class="skins-model"><button type="button" data-m="classic">Classic</button><button type="button" data-m="slim">Slim</button></div>
     <div class="skins-acts">
       <button class="ghost" id="skHome">${onHome ? '✓ Auf der Startseite' : 'Auf Startseite zeigen'}</button>
-      ${skin.current ? '<button class="ghost" id="skKeep">In Bibliothek speichern</button>' : '<button class="primary" id="skApply">Auf minecraft.net übernehmen</button><button class="ghost" id="skRename">Umbenennen</button><button class="danger" id="skDel">Löschen</button>'}
+      ${skin.current ? '<button class="ghost" id="skKeep">In Bibliothek speichern</button>' : (msReady() ? '<button class="primary" id="skWear">Jetzt anziehen</button><button class="ghost" id="skApply">Über minecraft.net übernehmen</button>' : '<button class="primary" id="skApply">Auf minecraft.net übernehmen</button>') + '<button class="ghost" id="skRename">Umbenennen</button><button class="danger" id="skDel">Löschen</button>'}
     </div>
     <p class="muted small" id="skNote"></p>`;
   $('#skName').textContent = skin.name;
@@ -139,6 +139,7 @@ function drawSkinStage() {
   });
   $('#skNote').textContent = skin.current
     ? 'Das ist der Skin, den dein Minecraft-Konto gerade trägt. Speichere ihn, damit du später zu ihm zurückwechseln kannst.'
+    : msReady() ? '„Jetzt anziehen“ setzt den Skin sofort in deinem Minecraft-Konto (' + msState.profile.name + '). Im Spiel siehst du ihn nach dem nächsten Betreten einer Welt.'
     : 'Modstack darf deinen Skin nicht selbst ändern, dafür braucht es dein Microsoft-Konto. Beim Übernehmen öffnet sich die offizielle Skin-Seite und der Ordner mit der Datei: dort „Skin hochladen“ wählen, die Datei hineinziehen und speichern.';
   $('#skHome').onclick = async () => {
     S = await call('settings:set', { homeSkinId: skin.current ? null : skin.id });
@@ -152,6 +153,15 @@ function drawSkinStage() {
     };
     return;
   }
+  if ($('#skWear')) $('#skWear').onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="spin"></span> Ziehe an ...';
+    try {
+      await call('ms:uploadSkin', { id: skin.id, slim: !!skin.slim });
+      skinCurrent = null; toast('„' + skin.name + '“ ist jetzt dein Minecraft-Skin');
+      if (S.homeSkinId === skin.id) S = await call('settings:set', { homeSkinId: null }, true).catch(() => S);
+      skinSel = 'current'; renderSkins();
+    } catch { b.disabled = false; b.textContent = 'Jetzt anziehen'; }
+  };
   $('#skApply').onclick = async () => {
     if (await call('skins:apply', skin.id).catch(() => false)) toast('Skin-Seite geöffnet. Datei aus dem Explorer-Fenster hineinziehen' + (skin.slim ? ' und „Slim“ wählen.' : ' und „Classic“ wählen.'));
   };
@@ -206,3 +216,61 @@ async function homeLibrarySkin() {
   const skin = await call('skins:get', S.homeSkinId, true).catch(() => null);
   return skin ? { name: S.playerName || (account && account.name) || skin.name, slim: skin.slim, skin: skin.data, cape: null } : null;
 }
+
+// ---------- Experimentell: Microsoft-Anmeldung für den direkten Skin-Wechsel ----------
+let msState = null, msLogin = null;   // msLogin: laufende Anmeldung { userCode, uri }
+
+async function refreshMsState() {
+  msState = await call('ms:status', undefined, true).catch(() => null);
+  return msState;
+}
+const msReady = () => S.msLogin === true && msState && msState.profile;
+
+SET_BUILD.experimental = (c, search) => {
+  c.appendChild(sec('Hinweis', 'Diese Funktionen sind neu und noch nicht fertig erprobt. Sie sind standardmäßig aus.'));
+  c.appendChild(sec('Microsoft-Anmeldung für Skins', '', toggles([
+    ['Skin direkt aus Modstack wechseln', 'Du meldest dich im Browser bei Microsoft an, Modstack sieht dein Passwort nie. Danach zieht „Jetzt anziehen“ einen Skin sofort im Spiel an.', S.msLogin === true,
+      async (v) => { if (!v) await call('ms:logout', undefined, true).catch(() => {}); msState = null; msLogin = null; await setS({ msLogin: v }); }],
+  ])));
+  if (S.msLogin !== true) return;
+  const id = document.createElement('input'); id.style.width = '340px'; id.spellcheck = false;
+  id.placeholder = '00000000-0000-0000-0000-000000000000'; id.value = S.msClientId || '';
+  id.onchange = async () => { await call('ms:logout', undefined, true).catch(() => {}); msState = null; await setS({ msClientId: id.value.trim() }); };
+  const idSec = sec('App-ID (Client-ID)', 'Microsoft lässt nur Apps an Minecraft-Konten, die Mojang freigegeben hat. Dafür legst du im Azure-Portal eine eigene App an (nur persönliche Microsoft-Konten, „Öffentliche Clientflows zulassen“ an) und beantragst bei Mojang die Freigabe. Ohne Freigabe schlägt die Anmeldung fehl.', id);
+  const links = idSec.appendChild(btns([['Azure-Portal öffnen', () => call('app:openUrl', 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade')], ['Freigabe bei Mojang beantragen', () => call('app:openUrl', 'https://aka.ms/mce-reviewappid')]]));
+  links.style.marginTop = '8px';
+  c.appendChild(idSec);
+  const box = document.createElement('div');
+  c.appendChild(sec('Konto', '', box));
+  const draw = () => {
+    box.replaceChildren();
+    const line = document.createElement('p'); line.className = 'muted'; line.style.margin = '0 0 10px';
+    box.appendChild(line);
+    if (msLogin) {
+      line.textContent = '';
+      const strong = document.createElement('b'); strong.textContent = msLogin.userCode; strong.style.cssText = 'font-size:18px;letter-spacing:2px;color:var(--text)';
+      line.append('Gib im Browser auf ' + msLogin.uri.replace(/^https?:\/\//, '') + ' diesen Code ein (schon kopiert): ', strong);
+      box.appendChild(btns([['Browser erneut öffnen', () => call('app:openUrl', msLogin.uri)], ['Abbrechen', () => call('ms:cancel', undefined, true)]]));
+      return;
+    }
+    if (!msState) { line.textContent = 'Prüfe Anmeldung …'; return; }
+    if (msState.profile) {
+      line.textContent = 'Angemeldet als ' + msState.profile.name + '.';
+      box.appendChild(btns([['Abmelden', async () => { await call('ms:logout'); await refreshMsState(); draw(); toast('Von Microsoft abgemeldet'); }]]));
+      return;
+    }
+    line.textContent = msState.error || 'Nicht angemeldet.';
+    box.appendChild(btns([['Mit Microsoft anmelden', async (b) => {
+      b.disabled = true;
+      try { msLogin = await call('ms:login'); } catch { b.disabled = false; return; }
+      draw();
+      try { const p = await call('ms:loginWait', undefined, true); toast('Angemeldet als ' + p.name); }
+      catch (e) { toast(errText(e), true); }
+      msLogin = null; await refreshMsState();
+      if ($('#setDlg').open) renderSettingsBody(); else draw();
+      if (view === 'skins') drawSkinStage();
+    }, 'primary']]));
+  };
+  draw();
+  if (!search && !msLogin) refreshMsState().then(draw);
+};

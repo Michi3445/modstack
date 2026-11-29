@@ -12,6 +12,10 @@
     {
       "title": "Skin übernehmen",
       "text": "„Auf minecraft.net übernehmen“ öffnet die offizielle Skin-Seite und zeigt die Datei im Explorer. Dort hochladen und speichern, dann trägst du den Skin auch im Spiel. Direkt aus Modstack geht das nicht, weil Microsoft das nur für freigegebene Apps erlaubt."
+    },
+    {
+      "title": "Experimentell: Skin direkt wechseln",
+      "text": "Unter Einstellungen › Experimentell kannst du dich mit Microsoft anmelden (im Browser, Modstack sieht dein Passwort nie). Dann zieht „Jetzt anziehen“ einen Skin sofort im Spiel an. Standardmäßig aus, und es braucht eine eigene, von Mojang freigegebene App-ID."
     }
   ]
 }
