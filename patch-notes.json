@@ -1,17 +1,9 @@
 {
-  "version": "1.32.0",
+  "version": "1.32.1",
   "changes": [
     {
-      "title": "Gemeinsame Packs: alle machen mit, viel übersichtlicher",
-      "text": "In gemeinsamen Packs können jetzt alle im Chat oder in der Gruppe Mods hinzufügen, ändern und entfernen, nicht nur der Besitzer. Über den Mods zeigt eine Leiste immer, ob dein Pack aktuell ist, ob es eine neue Version gibt oder ob du noch Änderungen teilen musst. Die Pack-Karte steht ganz oben in den Einstellungen, und Änderungen werden übersichtlich nach Neu, Geändert und Entfernt gezeigt."
-    },
-    {
-      "title": "Experimentell: Minecraft ohne Launcher starten",
-      "text": "Unter Einstellungen › Experimentell gibt es „Ohne Mojang-Launcher spielen“. Dann startet „Spielen“ Minecraft direkt aus Modstack mit deinem Microsoft-Konto, wie bei Prism oder CurseForge. Fehlende Spieldateien und Java lädt Modstack selbst. Funktioniert mit Vanilla, Fabric, Quilt, Forge und NeoForge. Standardmäßig aus."
-    },
-    {
-      "title": "Microsoft-Anmeldung ohne eigene App-ID",
-      "text": "Modstack bringt jetzt seine eigene Microsoft-App mit, du musst keine App-ID mehr eintragen. Die Anmeldung für Minecraft funktioniert, sobald Mojang die Modstack-App freigegeben hat."
+      "title": "Fehler behoben",
+      "text": "In 1.32.0 blieben die Tabs Mods, Ressourcenpakete und Shader sowie die Modpack-Suche leer. Sie funktionieren wieder."
     }
   ]
 }
