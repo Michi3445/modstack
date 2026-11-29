@@ -1,44 +1,123 @@
-# Modstack
+<p align="center">
+  <img src="assets/modstack-cover.png" alt="Modstack – Modpacks für Minecraft" width="720">
+</p>
 
-A lightweight Minecraft mod manager for Windows, built with Electron.
+<p align="center">
+  <b>A lightweight Minecraft mod manager for Windows.</b><br>
+  Modrinth search, CurseForge import, world backups, crash analysis, friends and shared modpacks – in one app.
+</p>
 
-[Download Modstack Setup for Windows x64](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-Setup.exe) · [portable ZIP](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-win.zip)
+<p align="center">
+  <a href="https://github.com/Michi3445/modstack/releases/latest/download/Modstack-Setup.exe"><img src="https://img.shields.io/badge/Download-Setup%20for%20Windows-3fdc8c?style=for-the-badge&logo=windows&logoColor=white" alt="Download Setup"></a>
+  <a href="https://github.com/Michi3445/modstack/releases/latest/download/Modstack-win.zip"><img src="https://img.shields.io/badge/Portable-ZIP-28bee6?style=for-the-badge" alt="Portable ZIP"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Michi3445/modstack/releases/latest"><img src="https://img.shields.io/github/v/release/Michi3445/modstack?label=version&color=3fdc8c" alt="Latest version"></a>
+  <a href="https://github.com/Michi3445/modstack/releases"><img src="https://img.shields.io/github/downloads/Michi3445/modstack/total?color=28bee6" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-555" alt="Windows x64">
+  <img src="https://img.shields.io/badge/language-Deutsch-555" alt="Deutsch">
+</p>
+
+---
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Start page with friends" width="820">
+</p>
 
 ## Features
 
-- Create instances with a Minecraft version and loader (Fabric, Forge, NeoForge, Quilt)
-- Search and install mods, resource packs and shaders from Modrinth (mods include required dependencies)
-- Open a mod's title to view its Modrinth details, screenshots and compatible versions.
-  Installed entries are reconciled with the instance folders. Use **Ordner abgleichen**
-  to refresh the list manually.
-- Browse and install Modrinth modpacks, or import `.mrpack` files
-- Enable/disable mods without deleting them
-- Check for and install updates; check for known incompatibilities and missing dependencies
-- Per-instance RAM and Java arguments, duplicate and rename instances
-- Add your own `.jar`/`.zip` files by dropping them anywhere in the window (matched to Modrinth automatically when possible,
-  with a warning for the wrong loader or Minecraft version). Dropped `.mrpack` files are imported as new instances
-- Filter search results by category, sort them, and get suggestions for typos
-- Before installing, Modstack checks for a matching version, known conflicts and unavailable dependencies
-- Import CurseForge profiles via share code or exported `.zip`
-- Play through the official Minecraft Launcher (Modstack writes a launcher profile per instance)
-- Modstack tracks time with Minecraft running. Closing the window can keep Modstack
-  in the Windows notification area until the game exits.
-- ZIP world backups and local mod rollback under **Instanz → Einstellungen**. Modstack backs
-  up worlds before an update and saves the live worlds before restoring a backup. Under
-  **Optionen → Daten & Speicher**, choose automatic and daily backups, optional configuration
-  files, and how many backups or old mod versions to keep. Close Minecraft before restoring.
-- **Instanz → Einstellungen → Probleme** lists crash reports and diagnosed log failures,
-  with targeted actions for missing dependencies, incompatible mods and memory issues.
-  Disable crash detection under **Optionen → Minecraft → Spielstart**.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## Build
+### Mods & modpacks
+- Instances for **Fabric, Forge, NeoForge and Quilt**
+- Search **mods, resource packs, shaders and modpacks** from Modrinth, with categories, sorting and typo-tolerant suggestions
+- Required dependencies are installed automatically, conflicts are checked **before** installing
+- Import **CurseForge** profiles (share code or `.zip`) and `.mrpack` files
+- Drag & drop your own `.jar`, `.zip` or `.mrpack` files anywhere into the window
+- One-click updates, enable/disable mods, mod detail pages
+- Create a ready-to-run **server folder** from any instance
+
+</td>
+<td width="50%" valign="top">
+
+### Safety
+- **World backups** – manual, daily and before every update
+- **Mod history** to roll back an update
+- **Crash analysis** that explains missing dependencies, incompatible mods, memory and driver problems
+
+### Friends
+- Chats and group chats (up to 12 people)
+- Share modpacks in the chat, keep **shared packs** in sync
+- Friends appear as **3D skins** on the start page – click one to **join the pack they are playing**
+- Send screenshots, Discord status
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### Playing
+- Starts through the **official Minecraft Launcher**
+- Tracks **playtime** per instance, quietly in the notification area while you play
+- Per-instance RAM, Java arguments, keybinds and Minecraft defaults
+
+</td>
+<td valign="top">
+
+### App
+- Signed **automatic updates**
+- Themes, colors, fonts and sizes under **Oberfläche & Design** with live preview
+- Offline installer with a choice of install folder
+
+</td>
+</tr>
+</table>
+
+## Screenshots
+
+<table>
+<tr>
+<td><img src="docs/screenshots/search.png" alt="Mod search with categories and typo suggestions"></td>
+<td><img src="docs/screenshots/settings.png" alt="Oberfläche & Design settings with live preview"></td>
+</tr>
+<tr>
+<td align="center"><sub>Search with categories and typo suggestions</sub></td>
+<td align="center"><sub>Oberfläche & Design with live preview</sub></td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/setup.png" alt="Modstack Setup" width="420"><br>
+  <sub>Offline installer</sub>
+</p>
+
+## Installation
+
+1. Download **[Modstack-Setup.exe](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-Setup.exe)** and run it.
+2. Choose a folder (default: `%LOCALAPPDATA%\Programs\Modstack`) and click **Installieren**.
+3. Modstack updates itself from now on.
+
+Prefer no installer? Extract the [portable ZIP](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-win.zip) and open `Modstack.exe`.
+
+> [!NOTE]
+> The setup is not code-signed yet. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**.
+
+---
+
+<details>
+<summary><b>For developers</b> – build, tests, code layout, releases</summary>
+
+### Build
 
 ```
 npm install
 npx @electron/packager . Modstack --platform=win32 --arch=x64 --asar --icon=assets/modstack.ico --ignore='\.log$' --ignore='^[\\/]test([\\/]|$)'
 ```
 
-## Tests
+### Tests
 
 ```
 npm test
@@ -47,70 +126,16 @@ npm test
 The tests check the search helpers, screenshot validation, Minecraft option defaults,
 that every file `index.html` loads exists and parses, and that the patch notes match the version.
 
-## Code layout
+### Code layout
 
 - `main.js` and the other root `*.js` files run in the Electron main process.
 - `index.html` is only the page skeleton. Styles live in `ui/app.css`.
 - `ui/*.js` holds the main interface, split by area (core, instances, search, share-icons,
   instance-settings, home, settings, actions). They are classic scripts that share globals and
   load in that order after the feature scripts such as `friends-ui.js` and `library-ui.js`.
+- `installer/` contains the offline Windows setup (`build.ps1`, `Setup.cs`, `InstallPackage.cs`).
 
-Personal, non-commercial project.
-
-## Friends
-
-Modstack uses Firebase Authentication with Email/Password and Firebase Realtime Database.
-Publish `firebase-friends.rules.json` in the Realtime Database rules editor for a new database.
-If a database already has rules, merge the `modstackFriends` branch into them and keep access
-restricted at the database root so the branch rules can enforce membership.
-The desktop app ships with the public Firebase Web App configuration in `friends-project.json`.
-Use **Freunde → Firebase ändern** while signed out to connect a different project.
-Accepted friends can message each other, set a profile picture, and share importable
-Modrinth-based instances in the chat. The **Geteilt** tab can browse older shared packs.
-Group chats support up to 12 people, including open invitations. The owner can invite
-confirmed friends and manage membership. Only members can read or send group messages.
-Use **Instanz → Einstellungen → Gemeinsames Pack** to link an installed pack to a
-private or group chat. Members join from the chat card, choose optional files and
-review updates before installing them. By default, changes to the owner's pack are
-shared automatically in the linked chat. Files
-without a Modrinth version are listed for manual installation. The app backs up
-worlds before applying a pack update and records the changes in **Mod-Verlauf**.
-Pack synchronisation and automatic publishing can be configured under
-**Optionen → Minecraft → Spielstart**. Publish the updated Firebase rules before
-using shared packs.
-The **Screenshots** tab displays locally cached thumbnails. Open an image to copy
-it, reveal the original, delete it with confirmation, or send an 800-pixel WebP
-preview to an accepted friend or a group. Home shows the latest four previews.
-The gallery and in-chat screenshot rendering are optional under
-**Optionen → Minecraft → Spielstart**.
-Online friends can appear as 3D skins on Home. Open a friend's profile in the
-chat header to install packs they have shared with you.
-Online and active-pack visibility are optional and limited to accepted friends.
-An Essential card shares the pack and host name. Send and accept the actual world
-invitation in Essential. Server cards share the unmodified Minecraft server address.
-Sharing uses the Modstack code format. For local files or mod configuration, use the separate
-`.mrpack` export. Publish the current rules file before enabling chat in a Firebase project.
-
-## Windows app updates
-
-Run `Modstack-Setup.exe`, or extract the portable ZIP and open `Modstack.exe`.
-
-The setup is an offline installer: it contains the same Windows app as the ZIP, installs it
-for the current user under `%LOCALAPPDATA%\Programs\Modstack` and creates Start menu and
-(optional) desktop shortcuts. It downloads nothing and loads no code at runtime. Silent install:
-`Modstack-Setup.exe /S [/D=<folder>] [/NOSHORTCUT]`. Build it after the release ZIP with
-`./installer/build.ps1 -Zip <Modstack-win.zip> -Output <Modstack-Setup.exe>` and attach it to the
-release. The setup is not code-signed, so Windows SmartScreen may still ask for confirmation.
-
-The portable Windows x64 app checks for signed GitHub releases at startup and under
-**Optionen → Updates**. Firebase can announce a version at `modstackUpdates/windows-x64`
-as a string such as `"1.11.0"`. Only an administrator can change the announcement.
-If the announcement is missing or inaccessible, Modstack checks the latest GitHub release.
-Windows runtime updates keep the previous program folder beside the updated app.
-App updates are checked immediately during startup. If the app is still idle and no
-Minecraft instance is running, Modstack can install and restart right away. Updates
-downloaded during use are installed when Modstack exits. This can be disabled under
-**Optionen → Updates**.
+### Releases
 
 For a release, bump the app version and update `patch-notes.json` with the same
 version and its changes. Package the Windows build and ZIP the
@@ -120,6 +145,34 @@ and upload the generated files to the matching GitHub tag, for example `v1.11.0`
 Use `--full-only` when Windows files outside `resources/app.asar` have changed
 without a change to the Electron version. Use a fresh output directory for each release.
 
+Build the setup after the ZIP with
+`./installer/build.ps1 -Zip <Modstack-win.zip> -Output <Modstack-Setup.exe>` and attach it to the
+same release. Silent install: `Modstack-Setup.exe /S [/D=<folder>] [/NOSHORTCUT]`.
+
 The signing script uses the private Ed25519 key at
 `%LOCALAPPDATA%\ModstackRelease\update-signing-key.pem` or the file specified in
 `MODSTACK_SIGNING_KEY`. Back up the private key securely and keep it out of Git and release assets.
+
+### App updates
+
+The Windows x64 app checks for signed GitHub releases at startup and under
+**Optionen → Updates**. Firebase can announce a version at `modstackUpdates/windows-x64`
+as a string such as `"1.11.0"`. Only an administrator can change the announcement.
+If the announcement is missing or inaccessible, Modstack checks the latest GitHub release.
+Windows runtime updates keep the previous program folder beside the updated app.
+If the app is idle and no Minecraft instance is running, Modstack can install and restart
+right away. Updates downloaded during use are installed when Modstack exits.
+
+### Friends (Firebase)
+
+Modstack uses Firebase Authentication with Email/Password and Firebase Realtime Database.
+Publish `firebase-friends.rules.json` in the Realtime Database rules editor for a new database.
+If a database already has rules, merge the `modstackFriends` branch into them and keep access
+restricted at the database root so the branch rules can enforce membership.
+The desktop app ships with the public Firebase Web App configuration in `friends-project.json`.
+Use **Freunde → Firebase ändern** while signed out to connect a different project.
+Publish the current rules file before enabling chat, shared packs or screenshots in a Firebase project.
+
+</details>
+
+<p align="center"><sub>Personal, non-commercial project. Mods come from <a href="https://modrinth.com">Modrinth</a>. Minecraft is a trademark of Mojang/Microsoft; Modstack is not affiliated with them.</sub></p>
