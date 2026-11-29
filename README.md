@@ -2,7 +2,7 @@
 
 A lightweight Minecraft mod manager for Windows, built with Electron.
 
-[Download the portable Modstack ZIP for Windows x64](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-win.zip)
+[Download Modstack Setup for Windows x64](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-Setup.exe) · [portable ZIP](https://github.com/Michi3445/modstack/releases/latest/download/Modstack-win.zip)
 
 ## Features
 
@@ -93,8 +93,14 @@ Sharing uses the Modstack code format. For local files or mod configuration, use
 
 ## Windows app updates
 
-Extract the portable ZIP and open `Modstack.exe`. Distribution of the standalone
-Windows installer is paused while its Microsoft Defender detection is investigated.
+Run `Modstack-Setup.exe`, or extract the portable ZIP and open `Modstack.exe`.
+
+The setup is an offline installer: it contains the same Windows app as the ZIP, installs it
+for the current user under `%LOCALAPPDATA%\Programs\Modstack` and creates Start menu and
+(optional) desktop shortcuts. It downloads nothing and loads no code at runtime. Silent install:
+`Modstack-Setup.exe /S [/D=<folder>] [/NOSHORTCUT]`. Build it after the release ZIP with
+`./installer/build.ps1 -Zip <Modstack-win.zip> -Output <Modstack-Setup.exe>` and attach it to the
+release. The setup is not code-signed, so Windows SmartScreen may still ask for confirmation.
 
 The portable Windows x64 app checks for signed GitHub releases at startup and under
 **Optionen → Updates**. Firebase can announce a version at `modstackUpdates/windows-x64`
