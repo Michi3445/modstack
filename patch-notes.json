@@ -1,17 +1,13 @@
 {
-  "version": "1.28.0",
+  "version": "1.29.0",
   "changes": [
     {
-      "title": "Oberfläche & Design an einem Ort",
-      "text": "Alle Einstellungen zum Aussehen stehen jetzt unter Optionen → Oberfläche & Design, in aufklappbaren Abschnitten: Thema, Farben & Hintergrund, Schrift & Größe, Startseite, Spielfigur & 3D-Raum, Freunde auf der Startseite, Listen & Bedienung und Extras."
+      "title": "Liquid Glass",
+      "text": "Neuer Glas-Stil unter Optionen → Oberfläche & Design → Farben & Hintergrund: schwebende, sehr durchsichtige Flächen mit hellen Lichtkanten, runden Knöpfen und leichter Lichtbrechung. Am schnellsten über das neue Thema „Liquid Glass“."
     },
     {
-      "title": "Live-Vorschau und Zurücksetzen",
-      "text": "Oben zeigt eine kleine Vorschau sofort, wie Farben, Schrift und Größe wirken. Mit „Design auf Standard zurücksetzen“ geht nur das Aussehen zurück, alles andere bleibt."
-    },
-    {
-      "title": "Ruhigeres Aussehen",
-      "text": "Knöpfe, Karten, Listen und Fenster haben jetzt überall die gleichen Rundungen."
+      "title": "Lichtbrechung abschaltbar",
+      "text": "Die Verzerrung durch das Glas braucht etwas mehr Grafikleistung. Auf schwächeren PCs kannst du sie ausschalten und behältst den restlichen Liquid-Glass-Look."
     }
   ]
 }

@@ -88,8 +88,9 @@ const THEMES = {
   nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'synth', room: true, xmas: false }],
   ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'waves', roomStyle: 'none', room: true, xmas: false }],
   wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'none', room: true, xmas: false }],
+  liquid: ['Liquid Glass', { accent: 'ozean', base: 'mitternacht', fx: 'aurora', roomStyle: 'none', room: true, xmas: false, glass: true, glassStyle: 'liquid' }],
 };
-const themeActive = (k) => Object.entries(THEMES[k][1]).every(([a, b]) => (a === 'roomStyle' ? roomStyle() === b : a === 'xmas' ? !!S.xmas === b : a === 'room' ? true : (S[a] || { accent: 'neon', base: 'dunkel', fx: 'aurora' }[a]) === b));
+const themeActive = (k) => Object.entries({ glassStyle: 'classic', ...THEMES[k][1] }).every(([a, b]) => (a === 'roomStyle' ? roomStyle() === b : a === 'xmas' ? !!S.xmas === b : a === 'room' ? true : a === 'glass' ? (S.glass !== false) === b : a === 'glassStyle' ? (S.glassStyle || 'classic') === b : (S[a] || { accent: 'neon', base: 'dunkel', fx: 'aurora' }[a]) === b));
 
 let stopStars = null;
 function starfield(cv) {
@@ -147,6 +148,17 @@ async function renderBg() {
 }
 
 let lastBgKey = '';
+// SVG-Filter für die Lichtbrechung von Liquid Glass (wird über backdrop-filter benutzt)
+function ensureLiquidFilter() {
+  if (document.getElementById('liquidRefract')) return;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+  svg.innerHTML = '<filter id="liquidRefract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="2" seed="7" result="noise"/>' +
+    '<feGaussianBlur in="noise" stdDeviation="2" result="soft"/>' +
+    '<feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter>';
+  document.body.appendChild(svg);
+}
 function applySettings() {
   const r = document.documentElement.style;
   const a = accentOf(S.accent || 'neon');
@@ -159,6 +171,10 @@ function applySettings() {
   document.body.classList.toggle('noanim', S.animations === false);
   document.body.classList.toggle('nolabels', S.railLabels === false);
   document.body.classList.toggle('glass', S.glass !== false);
+  const liquid = S.glass !== false && S.glassStyle === 'liquid';
+  document.body.classList.toggle('liquid', liquid);
+  document.body.classList.toggle('refract', liquid && S.liquidRefract !== false);
+  if (liquid) ensureLiquidFilter();
   document.body.classList.toggle('compact', !!S.compact);
   r.setProperty('--fs', (S.fontSize || 13) + 'px');
   $('#main').className = '';
@@ -256,7 +272,7 @@ const fmtBytes = (b) => b > 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b
 
 // ---------- Oberfläche & Design ----------
 const designOpen = new Set(['theme']);
-const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
+const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'glassStyle', 'liquidRefract', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
   'railLabels', 'showBadges', 'showSkin', 'skinActions', 'nameTag', 'showCape', 'room', 'roomStyle', 'showDetails', 'showCards', 'showFriendsSkins', 'showOfflineFriends'];
 async function resetDesign() {
   if (!await ask({ title: 'Design zurücksetzen?', text: 'Farben, Hintergrund, Schrift, Größe, Startseite und 3D-Figur gehen auf Standard. Alles andere bleibt.', okText: 'Zurücksetzen' })) return;
@@ -281,7 +297,7 @@ const DESIGN_PARTS = [
       const d = document.createElement('div'); d.className = 'theme' + (themeActive(k) ? ' on' : '');
       d.innerHTML = `<div class="pv" style="background:radial-gradient(ellipse at 30% 30%, ${a.c1}55, transparent 60%), radial-gradient(ellipse at 80% 90%, ${a.c2}55, transparent 60%), ${b.bg1}"><span style="position:absolute;left:10px;bottom:9px;width:42px;height:12px;border-radius:6px;background:linear-gradient(135deg, ${a.c1}, ${a.c2})"></span>${set.xmas ? '<span style="position:absolute;right:10px;top:8px;font-size:15px">❄</span>' : ''}</div><b></b>`;
       d.querySelector('b').textContent = label;
-      d.onclick = () => setS({ ...set, bgVer: Date.now() });
+      d.onclick = () => setS({ glassStyle: 'classic', ...set, bgVer: Date.now() });
       th.appendChild(d);
     }
     c.appendChild(sec('Themen', 'Stellt Farben, Hintergrund und 3D-Raum mit einem Klick passend ein. Danach kannst du alles einzeln anpassen.', th));
@@ -311,7 +327,12 @@ const DESIGN_PARTS = [
     }
     fxBox.appendChild(sl);
     c.appendChild(sec('Hintergrund-Effekt', 'Animierter Hintergrund hinter der ganzen App, in deinen Akzentfarben.', fxBox));
-    c.appendChild(sec('Glas', '', toggles([['Glas-Effekt', 'Leisten, Karten und Fenster sind durchscheinend', S.glass !== false, (v) => setS({ glass: v })]])));
+    const glassMode = S.glass === false ? 'off' : S.glassStyle === 'liquid' ? 'liquid' : 'classic';
+    const glassBox = document.createElement('div');
+    glassBox.appendChild(optRow(glassMode, [['off', 'Aus'], ['classic', 'Glas'], ['liquid', 'Liquid Glass']],
+      (k) => setS(k === 'off' ? { glass: false } : { glass: true, glassStyle: k })));
+    if (glassMode === 'liquid') glassBox.appendChild(toggles([['Lichtbrechung', 'Der Hintergrund wirkt durch das Glas leicht verzerrt. Braucht etwas mehr Grafikleistung.', S.liquidRefract !== false, (v) => setS({ liquidRefract: v })]]));
+    c.appendChild(sec('Glas', 'Durchsichtige Leisten, Karten und Fenster. Liquid Glass: schwebende Flächen mit Lichtkanten und Lichtbrechung.', glassBox));
   }],
   ['text', 'Schrift & Größe', 'Schriftart, Schriftgröße, Größe der Oberfläche', (c) => {
     c.appendChild(sec('Schrift', 'Schriftart in der ganzen App.',
