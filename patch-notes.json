@@ -6,6 +6,14 @@
       "text": "Klick auf einen Freund, der gerade ein Modpack spielt. Hast du das Pack schon, startet es mit einem Klick. Hat er es dir im Chat geschickt, wird es installiert und direkt gestartet. Sonst kannst du es mit einem Klick bei ihm anfragen."
     },
     {
+      "title": "Server-Paket erstellen",
+      "text": "Unter Instanz → Server-Paket erstellen macht Modstack aus einem Modpack einen fertigen Server-Ordner mit Loader, den Server-Mods, der Konfiguration und einer start.bat. Mods, die nur für den Client sind, werden weggelassen."
+    },
+    {
+      "title": "Spielzeit im Hintergrund",
+      "text": "Sobald Minecraft läuft, wandert Modstack in den Infobereich neben der Uhr und misst die Spielzeit. Nach dem Spielen kommt es zurück. Schließt du Modstack während des Spielens, läuft es automatisch im Hintergrund weiter. Beides lässt sich unter Optionen → Minecraft → Spielstart ändern."
+    },
+    {
       "title": "Aufgeräumter Unterbau",
       "text": "Die Oberfläche ist intern in kleinere Teile aufgeteilt und wird automatisch geprüft. Für dich ändert sich nichts, künftige Updates werden dadurch zuverlässiger."
     }

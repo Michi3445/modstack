@@ -311,6 +311,14 @@ const backups = require('./instance-backups')({
   running: runningModstackInstances, settings: appSettings, status,
 });
 const history = require('./mod-history')({ instDir, entryPath, saveInst, settings: appSettings });
+require('./server-pack')({
+  ipc: ipcMain, readInst, instDir, entryPath, kindOf, getJson, download, resolveLoaderVersion, status,
+  chooseFolder: async (title) => {
+    const res = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
+    return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
+  },
+  openFolder: (dir) => { shell.openPath(dir); },
+});
 const diagnostics = require('./crash-diagnostics')({
   instDir, readInst, entryPath, readZip, settings: appSettings,
   idle: async (id) => !(await runningModstackInstances()).some((active) => active.toLowerCase() === id.toLowerCase()),
@@ -868,7 +876,16 @@ const playtime = require('./instance-playtime')({
   enabled: () => appSettings().trackPlaytime !== false,
   resolveId(id) { try { return readInst(id).id; } catch { return null; } },
   onSample(active) {
-    if (hiddenForGame && !active.length) { app.quit(); return; }
+    if (hiddenForGame && !active.length) {
+      // Nach dem Spielen: beim Schließen versteckt -> beenden, beim Spielen versteckt -> Fenster zurückholen
+      if (hideMode === 'playing') showMainWindow(false); else { app.quit(); return; }
+    }
+    if (!active.length) autoHidden = false;
+    else if (!hiddenForGame && !autoHidden && win && !win.isDestroyed() && win.isVisible()) {
+      const settings = appSettings();
+      autoHidden = true; // nur einmal pro Spielrunde, auch wenn man Modstack wieder öffnet
+      if (settings.trackPlaytime !== false && settings.hideWhilePlaying !== false) hideForPlaytime('playing');
+    }
     discordPlaying = active;
     refreshDiscordPresence();
   },
@@ -1744,16 +1761,33 @@ ipcMain.handle('win:overlay', ({ color }) => {
 ipcMain.handle('win:fullscreen', () => { win.setFullScreen(!win.isFullScreen()); return true; });
 
 // ---------- Fenster ----------
-function showMainWindow() {
+function showMainWindow(focus = true) {
   if (!win || win.isDestroyed()) return;
   hiddenForGame = false;
+  hideMode = null;
   tray?.destroy(); tray = undefined;
   if (win.isMinimized()) win.restore();
+  if (focus === false) { win.showInactive(); return; }
   win.show();
   win.focus();
 }
 
-function hideForPlaytime() {
+// Im Infobereich weiterlaufen, damit die Spielzeit gemessen wird.
+// mode 'playing': Minecraft wurde gestartet, danach kommt das Fenster zurück.
+// mode 'closing': Fenster wurde geschlossen, danach beendet sich Modstack.
+let hideMode = null, autoHidden = true, trayHintShown = false; // autoHidden startet true: läuft Minecraft schon beim Öffnen, nicht verstecken
+function hideForPlaytime(mode = 'closing') {
+  hideMode = mode;
+  if (!trayHintShown && Notification.isSupported()) {
+    trayHintShown = true;
+    new Notification({
+      title: 'Modstack läuft im Hintergrund',
+      body: mode === 'playing'
+        ? 'Die Spielzeit wird gemessen. Nach dem Spielen kommt Modstack wieder nach vorne.'
+        : 'Die Spielzeit wird gemessen, bis du Minecraft beendest. Danach schließt sich Modstack.',
+      icon: appIcon, silent: true,
+    }).show();
+  }
   if (!tray) {
     const icon = nativeImage.createFromPath(appIcon);
     tray = new Tray(icon);
@@ -1772,7 +1806,7 @@ ipcMain.handle('win:closeDecision', (choice) => {
   if (!askingToClose) return;
   askingToClose = false;
   if (choice === 'quit') app.quit();
-  else if (choice === 'background') hideForPlaytime();
+  else if (choice === 'background') hideForPlaytime('closing');
 });
 
 function createWindow() {
@@ -1802,7 +1836,8 @@ function createWindow() {
     playtime.sample().catch(() => []).then((active) => {
       if (quitting || !win || win.isDestroyed()) return;
       if (!active.length) { askingToClose = false; app.quit(); }
-      else win.webContents.send('playtimeClose');
+      else if (appSettings().askOnClose === true) win.webContents.send('playtimeClose');
+      else { askingToClose = false; hideForPlaytime('closing'); }
     });
   });
   win.loadFile('index.html');

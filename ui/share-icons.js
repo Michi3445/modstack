@@ -1,4 +1,19 @@
 // ---------- Teilen ----------
+// Server-Ordner aus einer Instanz erstellen
+async function makeServerPack(i) {
+  if (!i || busy) return;
+  const ok = await ask({
+    title: 'Server-Paket erstellen',
+    text: 'Modstack legt einen Ordner mit Server-Loader, den Mods, der Konfiguration und einer start.bat an.\nMods, die nur für den Client gedacht sind, werden weggelassen.\nDie Anleitung steht danach in „LIES MICH.txt“.',
+    okText: 'Ordner wählen',
+  });
+  if (!ok) return;
+  let result;
+  try { result = await work('Erstelle Server-Paket …', () => call('instances:serverPack', i.id)); } catch { return; }
+  if (!result) return;
+  toast('Server-Ordner erstellt: ' + result.mods + ' Mods' + (result.clientOnly ? ', ' + result.clientOnly + ' Client-Mods weggelassen' : ''));
+}
+
 let shareInst = null;
 async function openShare(i) {
   if (!i || document.querySelector('dialog[open]')) return;

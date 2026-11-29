@@ -379,7 +379,9 @@ const SET_BUILD = {
   play(c) {
     c.appendChild(sec('Beim Spielen', '', toggles([
       ['Modstack minimieren', 'Nach dem Klick auf Spielen', !!S.minimizeOnPlay, (v) => setS({ minimizeOnPlay: v })],
-      ['Spielzeit messen', 'Beim Schließen kannst du Modstack bis zum Minecraft-Ende im Windows-Infobereich weiterlaufen lassen.', S.trackPlaytime !== false, (v) => setS({ trackPlaytime: v })],
+      ['Spielzeit messen', 'Zählt, wie lange du jedes Modpack spielst.', S.trackPlaytime !== false, (v) => setS({ trackPlaytime: v })],
+      ['Beim Spielen in den Infobereich', 'Sobald Minecraft läuft, verschwindet Modstack neben die Uhr und misst weiter. Nach dem Spielen kommt es zurück.', S.hideWhilePlaying !== false, (v) => setS({ hideWhilePlaying: v })],
+      ['Beim Schließen nachfragen', 'Fragt, ob Modstack weiterlaufen soll, wenn du es schließt, während Minecraft läuft. Sonst läuft es automatisch im Infobereich weiter.', S.askOnClose === true, (v) => setS({ askOnClose: v })],
       ['Absturzdiagnose', 'Nach dem Spielen nach Crash-Reports und auffälligen Fehlern suchen.', S.crashDiagnostics !== false, (v) => setS({ crashDiagnostics: v }).then(() => { renderHead(); if (view === 'inst' && tab === 'settings') renderSettings(); })],
       ['Pack-Synchronisierung', 'Gemeinsame Packs mit Freunden und Gruppen verwalten.', S.packSync !== false, (v) => setS({ packSync: v }).then(() => { renderHead(); if (tab === 'settings') renderSettings(); if (v) updatePackSyncStatus(); })],
       ['Pack-Änderungen automatisch teilen', 'Neue Pack-Versionen erscheinen nach Änderungen direkt im verknüpften Chat.', autoSharePackChanges(), (v) => setS({ packSyncAuto: v }).then(sendPendingSync)],
