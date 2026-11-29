@@ -234,9 +234,9 @@ SET_BUILD.experimental = (c, search) => {
   ])));
   if (S.msLogin !== true) return;
   const id = document.createElement('input'); id.style.width = '340px'; id.spellcheck = false;
-  id.placeholder = '00000000-0000-0000-0000-000000000000'; id.value = S.msClientId || '';
+  id.placeholder = 'Modstack-App (Standard)'; id.value = S.msClientId || '';
   id.onchange = async () => { await call('ms:logout', undefined, true).catch(() => {}); msState = null; await setS({ msClientId: id.value.trim() }); };
-  const idSec = sec('App-ID (Client-ID)', 'Microsoft lässt nur Apps an Minecraft-Konten, die Mojang freigegeben hat. Dafür legst du im Azure-Portal eine eigene App an (nur persönliche Microsoft-Konten, „Öffentliche Clientflows zulassen“ an) und beantragst bei Mojang die Freigabe. Ohne Freigabe schlägt die Anmeldung fehl.', id);
+  const idSec = sec('Eigene App-ID (optional)', 'Leer lassen: Modstack nutzt seine eigene Microsoft-App. Nur ausfüllen, wenn du eine eigene, von Mojang freigegebene Azure-App verwenden willst. Solange Mojang die Modstack-App noch nicht freigegeben hat, schlägt die Anmeldung mit einer Meldung fehl.', id);
   const links = idSec.appendChild(btns([['Azure-Portal öffnen', () => call('app:openUrl', 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade')], ['Freigabe bei Mojang beantragen', () => call('app:openUrl', 'https://aka.ms/mce-reviewappid')]]));
   links.style.marginTop = '8px';
   c.appendChild(idSec);

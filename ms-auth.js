@@ -1,24 +1,25 @@
 // Experimentell: Microsoft-Anmeldung, um den Minecraft-Skin direkt aus Modstack zu ändern.
 // Anmeldung per Gerätecode: Man bestätigt im Browser auf microsoft.com, Modstack sieht nie das Passwort.
-// Microsoft lässt nur Apps zu, die Mojang freigegeben hat. Deshalb braucht es eine eigene, freigegebene
-// Azure-App-ID (Einstellung msClientId). Gespeichert wird nur das Refresh-Token, verschlüsselt mit Windows (safeStorage).
+// Microsoft lässt nur Apps zu, die Mojang freigegeben hat. Modstack nutzt seine eigene Azure-App
+// (DEFAULT_CLIENT_ID); unter Experimentell kann man eine andere ID eintragen (msClientId). Gespeichert wird nur das Refresh-Token, verschlüsselt mit Windows (safeStorage).
 const fs = require('node:fs');
 const path = require('node:path');
 
 const MS = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const MC = 'https://api.minecraftservices.com';
 const SCOPE = 'XboxLive.signin offline_access';
+const DEFAULT_CLIENT_ID = ''; // Modstack-App im Azure-Portal (öffentlich, kein Geheimnis)
 
 module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage, shell, clipboard, onSkinChanged }) {
   const file = path.join(userData, 'ms-auth.bin');
   let mc = null;          // { token, expires, profile }
   let pending = null;     // laufende Anmeldung { cancel, done }
 
-  const clientId = () => String(settings().msClientId || '').trim();
+  const clientId = () => String(settings().msClientId || '').trim() || DEFAULT_CLIENT_ID;
   const enabled = () => settings().msLogin === true;
   const need = () => {
     if (!enabled()) throw new Error('Die Microsoft-Anmeldung ist in den Einstellungen unter „Experimentell“ ausgeschaltet.');
-    if (!/^[0-9a-f-]{36}$/i.test(clientId())) throw new Error('Trage zuerst unter „Experimentell“ eine gültige App-ID (Client-ID) ein.');
+    if (!/^[0-9a-f-]{36}$/i.test(clientId())) throw new Error('Die eigene App-ID unter „Experimentell“ ist ungültig. Lass das Feld leer, um die Modstack-App zu nutzen.');
   };
 
   function readStore() {
