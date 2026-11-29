@@ -373,7 +373,7 @@ require('./instance-screenshots')({
 });
 
 function packChanged(id) {
-  if (appSettings().packSync !== false && readInst(id).sync?.role === 'owner' && win && !win.isDestroyed()) {
+  if (appSettings().packSync !== false && readInst(id).sync && win && !win.isDestroyed()) {
     win.webContents.send('packSyncChanged', id);
   }
 }

@@ -122,7 +122,7 @@ async function updatePackSyncStatus() {
 function drawPackSyncBanner() {
   const banner = $('#packSyncBanner');
   const data = cur && packSyncState.get(cur.id);
-  const show = view === 'inst' && S.packSync !== false && cur?.sync && data && !data.owner && data.revision > data.current;
+  const show = view === 'inst' && S.packSync !== false && cur?.sync && data && data.revision > data.current;
   banner.hidden = !show;
   if (!show) return;
   const instance = cur;
@@ -170,7 +170,9 @@ function renderPackSync(container, instance) {
         const choice = await syncDialog('Pack-Besitz übertragen', members, [], [], 'Übertragen');
         if (choice) await publishSync(instance.id, { transfer: choice.pick });
       }));
-    } else {
+    }
+    if (!data.owner && data.revision === data.current) actions.append(syncButton('Meine Änderungen teilen', () => publishSync(instance.id)));
+    if (!data.owner || data.revision > data.current) {
       actions.append(syncButton('Übernehmen', async () => {
         const choice = data.optional.length ? await syncDialog('Optionale Dateien', [], data.optional, instance.sync.optional, 'Änderungen ansehen') : { optional: [] };
         if (choice) await checkPackBeforeJoin(instance, choice.optional, true);

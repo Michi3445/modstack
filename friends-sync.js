@@ -29,6 +29,17 @@ function checkedPack(pack) {
   return { ...pack, entries: Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b, 'en'))), manual };
 }
 
+// Änderungen eines Mitglieds: Name und optionale Einstellungen bleiben wie beim Besitzer,
+// optionale Mods, die das Mitglied nicht installiert hat, bleiben im Pack.
+function memberDraft(draft, previous, ref) {
+  const entries = {};
+  for (const [id, entry] of Object.entries(draft.entries)) entries[id] = { ...entry, optional: !!previous.entries[id]?.optional };
+  for (const [id, entry] of Object.entries(previous.entries)) {
+    if (entry.optional && !entries[id] && !(ref.optional || []).includes(id)) entries[id] = entry;
+  }
+  return { ...draft, name: previous.name, entries };
+}
+
 function releaseNote(before, after) {
   if (!before) return 'Gemeinsames Pack erstellt';
   const plus = Object.keys(after.entries).filter((id) => !before.entries[id]).length;
@@ -126,14 +137,19 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     const account = auth();
     const ref = localSync(id, account);
     const { value: previous, etag } = await read(ref.packId, { 'X-Firebase-ETag': 'true' });
-    if (previous.owner !== account) throw new Error('Nur der Pack-Besitzer kann Änderungen veröffentlichen.');
+    const isOwner = previous.owner === account;
+    if (transfer && !isOwner) throw new Error('Nur der Pack-Besitzer kann den Besitz übertragen.');
     if (!etag) throw new Error('Die Pack-Version konnte nicht geprüft werden.');
+    // Alle im Chat dürfen Änderungen teilen, aber nur auf Basis der neuesten Pack-Version
+    if (!transfer && ref.revision !== previous.revision) {
+      throw new Error('Es gibt eine neuere Pack-Version. Übernimm sie zuerst, dann werden deine Änderungen geteilt.');
+    }
     if (transfer && (!UID.test(transfer) || transfer === account ||
         (GROUP_ID.test(previous.chat)
           ? (await db('/groupMembers/' + previous.chat + '/' + transfer)).value !== 'member'
           : !previous.chat.split('~').includes(transfer)))) throw new Error('Wähle ein Mitglied des Chats.');
-    const draft = transfer ? previous : await local.manifest(id, optional ?? ref.optional);
-    const next = checkedPack({ ...draft, owner: transfer || account, chat: previous.chat, revision: previous.revision + 1 });
+    const draft = transfer ? previous : isOwner ? await local.manifest(id, optional ?? ref.optional) : memberDraft(await local.manifest(id, []), previous, ref);
+    const next = checkedPack({ ...draft, owner: transfer || previous.owner, chat: previous.chat, revision: previous.revision + 1 });
     const changed = transfer || JSON.stringify(previous.entries) !== JSON.stringify(next.entries) ||
       JSON.stringify(previous.manual) !== JSON.stringify(next.manual) ||
       ['name', 'mc', 'loader', 'loaderVersion'].some((field) => previous[field] !== next[field]);
@@ -143,7 +159,7 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     }
     next.summary = transfer ? 'Pack-Besitz wurde übertragen' : releaseNote(previous, next);
     await db(packPath(ref.packId), { method: 'PUT', headers: { 'If-Match': etag }, value: wirePack(next) });
-    local.bind(id, { ...ref, revision: next.revision, role: transfer ? 'member' : 'owner',
+    local.bind(id, { ...ref, revision: next.revision, role: transfer || !isOwner ? 'member' : 'owner',
       optional: optional ?? ref.optional, managed: Object.keys(next.entries) }, next.loaderVersion);
     await sendCard(ref.packId, next);
     return summaryFor(ref.packId, next);
@@ -161,3 +177,4 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     return local.bind(id, null);
   });
 };
+module.exports.memberDraft = memberDraft;
