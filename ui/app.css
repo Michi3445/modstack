@@ -1062,3 +1062,6 @@
   .sync-dialog .db > .muted { margin: 0 0 10px; font-size: 12.5px; }
   .ps-chat { display: flex; flex-direction: column; gap: 3px; }
   .ps-chat-tag { font-size: 11px; color: var(--accent); font-weight: 600; letter-spacing: .3px; }
+
+  /* Suchleiste bleibt beim Scrollen oben sichtbar */
+  .toolbar.search-sticky { position: sticky; top: -16px; z-index: 6; margin: -16px -24px 12px; padding: 14px 24px 10px; background: color-mix(in srgb, var(--bg1) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }

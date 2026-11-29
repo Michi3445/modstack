@@ -1,9 +1,9 @@
 {
-  "version": "1.32.2",
+  "version": "1.32.3",
   "changes": [
     {
-      "title": "Gemeinsame Packs mit Bildern",
-      "text": "Wer einem gemeinsamen Pack beitritt, bekommt jetzt auch die Mod-Bilder und das Bild des Modpacks. Bei schon verbundenen Packs werden fehlende Mod-Bilder automatisch nachgeladen."
+      "title": "Suche bleibt, wo sie ist",
+      "text": "Nach dem Installieren springt die Ergebnisliste nicht mehr nach oben. Die Suchleiste bleibt beim Scrollen oben sichtbar."
     }
   ]
 }

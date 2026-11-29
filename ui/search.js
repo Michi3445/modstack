@@ -30,7 +30,7 @@ function renderSearch(type) {
   const instance = cur;
   const c = $('#content');
   const opts = searchFilterOptions(type);
-  c.innerHTML = `<div class="toolbar"><input id="q" placeholder="${SEARCH_PH[type]} auf Modrinth suchen (leer = beliebteste) ..."><select id="qcat" aria-label="Kategorie">${opts.category}</select><select id="qsort" aria-label="Sortierung">${opts.sort}</select><button class="primary" id="go">Suchen</button></div>
+  c.innerHTML = `<div class="toolbar search-sticky"><input id="q" placeholder="${SEARCH_PH[type]} auf Modrinth suchen (leer = beliebteste) ..."><select id="qcat" aria-label="Kategorie">${opts.category}</select><select id="qsort" aria-label="Sortierung">${opts.sort}</select><button class="primary" id="go">Suchen</button></div>
     ${type === 'shader' && (cur.loader === 'fabric' || cur.loader === 'quilt') ? '<div class="chips"><span class="cats">Für Shader brauchst du den Mod „Iris“ (Tab Mods).</span></div>' : ''}
     <div id="res"></div><div class="more" id="more"></div>`;
   const input = $('#q');

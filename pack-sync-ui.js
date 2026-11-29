@@ -289,9 +289,17 @@ function renderPackSync(container, instance) {
   });
 }
 
+// In der Suche nicht neu zeichnen, sonst springt die Liste nach oben und die Ergebnisse verschwinden
+async function refreshKeepingView() {
+  if (!(view === 'inst' && typeof tab === 'string' && tab.startsWith('search-'))) { await load(); return; }
+  insts = (await call('instances:list', undefined, true)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  if (cur) cur = insts.find((i) => i.id === cur.id) || cur;
+  renderList(); renderHead();
+}
+
 async function publishSync(id, options = {}) {
   await work('Teile Pack-Änderungen …', () => api.invoke('friends:sync:publish', { id, ...options }));
-  await load();
+  await refreshKeepingView();
   toast(options.transfer ? 'Besitz übertragen' : 'Änderungen mit allen geteilt');
   updatePackSyncStatus();
 }
