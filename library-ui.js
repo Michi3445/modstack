@@ -163,6 +163,8 @@ async function showFriendLibrary(entry) {
   const profile = document.createElement('div'); profile.className = 'friend-library-head';
   profile.append(friendAvatar(entry), document.createTextNode(friendActivity(entry) || 'Freund'));
   body.append(profile);
+  const join = entry.status?.pack ? document.createElement('div') : null;
+  if (join) { join.className = 'friend-join'; body.append(join); }
   const title = document.createElement('h3'); title.textContent = 'Mit dir geteilte Modpacks';
   const packs = document.createElement('div');
   body.append(title, packs);
@@ -196,4 +198,55 @@ async function showFriendLibrary(entry) {
   }
   more.hidden = true;
   await loadPage();
+  if (join) await drawFriendJoin(join, entry, dialog);
+}
+
+// "Mitspielen": das Pack, das der Freund gerade spielt, starten, installieren oder anfragen
+const samePack = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+async function drawFriendJoin(box, entry, dialog) {
+  const pack = entry.status.pack;
+  const text = document.createElement('div');
+  const title = document.createElement('strong'); title.textContent = entry.name + ' spielt gerade ' + pack;
+  const hint = document.createElement('small');
+  text.append(title, hint);
+  box.replaceChildren(text);
+  const local = insts.find((instance) => samePack(instance.name, pack));
+  if (local) {
+    hint.textContent = 'Du hast dieses Pack schon installiert.';
+    box.append(syncButton('Mitspielen', async () => { dialog.close(); await play(local); }, true));
+    return;
+  }
+  // In den geteilten Packs des Chats nach dem gleichen Namen suchen (die neuesten Seiten)
+  let shared, before;
+  try {
+    for (let page = 0; page < 3 && !shared; page++) {
+      const result = await api.invoke('friends:shared', { id: entry.id, before });
+      shared = result.packs.find((row) => !row.mine && samePack(row.title, pack));
+      before = result.before;
+      if (!before) break;
+    }
+  } catch {}
+  if (!dialog.open) return;
+  if (shared?.kind === 'pack') {
+    hint.textContent = 'Das Pack wird installiert und direkt gestartet.' + (shared.invite?.address ? ' Die Serveradresse kommt in die Zwischenablage.' : '');
+    box.append(syncButton('Installieren und mitspielen', async () => {
+      dialog.close();
+      const instance = await work('Installiere ' + pack + ' …', () => call('share:importCode', shared.content));
+      if (!instance) return;
+      await load(instance.id);
+      if (shared.invite?.address) { await navigator.clipboard.writeText(shared.invite.address).catch(() => {}); toast('Serveradresse kopiert: ' + shared.invite.address); }
+      await play(instance);
+    }, true));
+    return;
+  }
+  if (shared?.kind === 'sync') {
+    hint.textContent = 'Es ist ein gemeinsames Pack. Tritt ihm unten bei, dann kannst du mitspielen.';
+    return;
+  }
+  hint.textContent = entry.name + ' hat dir dieses Pack noch nicht geschickt.';
+  const request = syncButton('Pack anfragen', async () => {
+    await api.invoke('friends:sendText', { id: entry.id, text: 'Kannst du mir „' + pack + '“ schicken? Ich will mitspielen.' });
+    request.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Anfrage gesendet.' }));
+  }, true);
+  box.append(request);
 }

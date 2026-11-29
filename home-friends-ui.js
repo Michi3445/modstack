@@ -29,7 +29,7 @@ function setHomeFriendState(model, entry) {
   model.online = online;
   model.packName = pack;
   model.tile.classList.toggle('offline', !online);
-  model.tile.title = entry.name + (online ? ' · Online' + (pack ? ' · spielt ' + pack : '') : ' · Offline');
+  model.tile.title = entry.name + (online ? ' · Online' + (pack ? ' · spielt ' + pack + ' · Klicken zum Mitspielen' : '') : ' · Offline');
   model.pack.textContent = pack ? 'spielt ' + pack : (online ? '' : 'offline');
   model.pack.hidden = !model.pack.textContent;
 }
