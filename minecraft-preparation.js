@@ -10,7 +10,7 @@ const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.jso
 const HOSTS = new Set([
   'piston-meta.mojang.com', 'piston-data.mojang.com', 'launchermeta.mojang.com',
   'launcher.mojang.com', 'libraries.minecraft.net', 'resources.download.minecraft.net',
-  'maven.fabricmc.net', 'maven.quiltmc.org',
+  'maven.fabricmc.net', 'maven.quiltmc.org', 'maven.minecraftforge.net', 'maven.neoforged.net',
 ]);
 const PART = /^[\w.+-]+$/;
 const SHA1 = /^[a-f0-9]{40}$/i;
@@ -214,8 +214,38 @@ module.exports = function minecraftPreparation({ directory, loader, enabled, not
     return job.info;
   }
 
+  // Für den Direktstart: alle Dateien einer (zusammengeführten) Version sicherstellen
+  async function ensureVersionFiles(version, report = () => {}) {
+    const index = version.assetIndex;
+    if (!validPart(index?.id)) throw new Error('Minecraft-Ressourcenindex fehlt.');
+    await download({ ...index, location: 'assets/indexes/' + index.id + '.json' });
+    const resources = await read('assets', 'indexes', index.id + '.json');
+    const list = [...libraryFiles(version.libraries)];
+    if (version.downloads?.client && validPart(version.jar)) list.push({ ...version.downloads.client, location: 'versions/' + version.jar + '/' + version.jar + '.jar' });
+    const log = version.logging?.client?.file;
+    if (log && validPart(log.id)) list.push({ ...log, location: 'assets/log_configs/' + log.id });
+    for (const { hash, size } of Object.values(resources.objects || {})) {
+      if (!SHA1.test(hash)) throw new Error('Ungültige Minecraft-Ressource.');
+      const relative = hash.slice(0, 2) + '/' + hash;
+      list.push({ sha1: hash, size, url: 'https://resources.download.minecraft.net/' + relative, location: 'assets/objects/' + relative });
+    }
+    const queue = [...new Map(list.map((item) => [item.location, item])).values()];
+    let current = 0, complete = 0;
+    const errors = [];
+    await Promise.all(Array.from({ length: Math.min(6, concurrency()) }, async () => {
+      while (current < queue.length) {
+        const item = queue[current++];
+        try { await download(item); } catch { try { await download(item); } catch (error) { errors.push(error); } }
+        report(++complete, queue.length);
+      }
+    }));
+    if (errors.length) throw errors[0];
+    return resources;
+  }
+
   return {
     vanilla,
+    ensureVersionFiles,
     schedule,
     async beforePlay(inst) {
       const job = jobs.get(keyFor(inst));
@@ -224,3 +254,4 @@ module.exports = function minecraftPreparation({ directory, loader, enabled, not
     },
   };
 };
+module.exports.windowsLibrary = windowsLibrary;

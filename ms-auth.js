@@ -147,4 +147,12 @@ module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage,
     onSkinChanged(s.profile.id, s.profile.name);
     return publicProfile();
   });
+
+  return {
+    // Für den Direktstart: Name, UUID und Minecraft-Token des angemeldeten Kontos
+    async minecraftSession() {
+      const s = await session();
+      return { name: s.profile.name, uuid: s.profile.id, token: s.token, clientId: clientId() };
+    },
+  };
 };

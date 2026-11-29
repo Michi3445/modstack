@@ -242,6 +242,9 @@ SET_BUILD.experimental = (c, search) => {
   c.appendChild(idSec);
   const box = document.createElement('div');
   c.appendChild(sec('Konto', '', box));
+  c.appendChild(sec('Minecraft direkt starten', '', toggles([
+    ['Ohne Mojang-Launcher spielen', 'Spielen startet Minecraft direkt aus Modstack mit dem angemeldeten Microsoft-Konto, so wie Prism oder CurseForge. Fehlende Spieldateien und Java lädt Modstack selbst. Ist das aus, öffnet sich wie bisher der Launcher.', S.directLaunch === true, (v) => setS({ directLaunch: v })],
+  ])));
   const draw = () => {
     box.replaceChildren();
     const line = document.createElement('p'); line.className = 'muted'; line.style.margin = '0 0 10px';

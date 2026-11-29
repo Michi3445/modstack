@@ -362,7 +362,7 @@ const syncLocal = require('./sync-local')({
 });
 require('./friends')(ipcMain, app.getPath('userData'), readMinecraftAccount, buildShareCode, notifyFriendChat,
   friendPresenceOptions, runningModstackPack, { local: syncLocal, enabled: () => appSettings().packSync !== false, screenshots: () => appSettings().screenshotsEnabled !== false });
-require('./ms-auth')({
+const msAuth = require('./ms-auth')({
   ipc: ipcMain, userData: app.getPath('userData'), settings: appSettings, safeStorage, shell, clipboard,
   onSkinChanged: () => skinCache.clear(),   // neuer Skin: zwischengespeicherte Profile neu laden
 });
@@ -1722,6 +1722,7 @@ function launcherRunning() {
 
 ipcMain.handle('play', (id) => instanceWork(id, async () => {
   const initial = readInst(id);
+  if (appSettings().msLogin === true && appSettings().directLaunch === true) return playDirect(initial);
   if (await launcherRunning()) {
     throw new Error('Der Mojang-Launcher laeuft noch. Bitte schliessen, sonst ueberschreibt er das Profil.');
   }
@@ -1769,6 +1770,26 @@ ipcMain.handle('play', (id) => instanceWork(id, async () => {
   status('Launcher gestartet. Waehle dort das Profil "[Modstack] ' + inst.name + '" und klicke Spielen.');
   return true;
 }));
+
+// Experimentell: ohne Mojang-Launcher starten (Microsoft-Anmeldung nötig)
+const directLauncher = require('./direct-launch')({ mcDir, preparation: gamePreparation, ensureJava, readZip, status });
+async function playDirect(initial) {
+  const auth = await msAuth.minecraftSession();
+  await backups.daily(initial.id);
+  const preparedLoader = await gamePreparation.beforePlay(initial);
+  await gamePreparation.vanilla(initial.mc);
+  const versionId = preparedLoader || await ensureLoader(initial);
+  const inst = readInst(initial.id);
+  status('Starte Minecraft ...');
+  await directLauncher.launch({
+    versionId, gameDir: instDir(inst.id), ram: inst.ram, javaArgs: inst.javaArgs, resolution: inst.resolution,
+    auth, launcherVersion: app.getVersion(), defaultJava: javaMajorFor(inst.mc),
+  });
+  inst.lastPlayed = new Date().toISOString(); saveInst(inst);
+  if (appSettings().minimizeOnPlay && win) win.minimize();
+  status('Minecraft gestartet (' + auth.name + ').');
+  return 'direct';
+}
 
 // ---------- App / Fenster-Aktionen ----------
 ipcMain.handle('instances:rename', ({ id, name }) => {

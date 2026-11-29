@@ -154,7 +154,7 @@ async function duplicateInst(i) {
 async function play(i) {
   if (!i || busy) return;
   const b = $('#playBtn'); b.innerHTML = '<span class="spin"></span> Bereite vor ...';
-  try { await work('Bereite ' + i.name + ' vor ...', () => call('play', i.id)); S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); toast('Launcher gestartet. Profil „[Modstack] ' + i.name + '“ wählen.'); }
+  try { let how; await work('Bereite ' + i.name + ' vor ...', async () => { how = await call('play', i.id); }); S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); toast(how === 'direct' ? 'Minecraft startet …' : 'Launcher gestartet. Profil „[Modstack] ' + i.name + '“ wählen.'); }
   catch {} finally { b.textContent = '▶ Spielen'; b.disabled = false; }
 }
 async function renameInst(i) {
