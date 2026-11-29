@@ -89,6 +89,7 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
   }
   function summaryFor(key, pack) {
     return { key, name: pack.name, revision: pack.revision, owner: pack.owner === uid(), manual: pack.manual,
+      summary: pack.summary, chat: pack.chat, mc: pack.mc, loader: pack.loader, loaderVersion: pack.loaderVersion, count: Object.keys(pack.entries).length,
       optional: Object.entries(pack.entries).filter(([, item]) => item.optional).map(([id, item]) => ({ id, title: item.title })) };
   }
 

@@ -53,9 +53,12 @@ function renderList() {
     d.ondblclick = () => play(i);
     { const nu = updOf(i.id).length; if (nu && S.showBadges !== false) d.insertAdjacentHTML('beforeend', `<span class="upill" title="${nu} Update(s) verfügbar">↑ ${nu}</span>`); }
     const sync = packSyncState.get(i.id);
-    if (i.sync && sync && !sync.owner && sync.revision > sync.current && S.packSync !== false) {
+    if (i.sync && S.packSync !== false) {
+      const behind = sync && sync.revision > sync.current;
       const badge = document.createElement('span');
-      badge.className = 'upill'; badge.textContent = '↻'; badge.title = 'Gemeinsames Pack · Version ' + sync.revision;
+      badge.className = 'grp-pill' + (behind ? ' new' : '');
+      badge.textContent = behind ? '👥 neu' : '👥';
+      badge.title = behind ? 'Gemeinsames Pack: Version ' + sync.revision + ' verfügbar' : 'Gemeinsames Pack';
       d.append(badge);
     }
     d.oncontextmenu = (e) => { e.preventDefault(); select(i); showAt(instItems(i), e.clientX, e.clientY); };
@@ -190,7 +193,7 @@ function drawMods() {
     b.insertAdjacentHTML('beforeend', `<span class="tag ${cls}">${lbl}</span>`);
     if (kindOf(m) !== 'mod') b.insertAdjacentHTML('beforeend', `<span class="tag man">${KIND[kindOf(m)]}</span>`);
     if (S.packSync !== false && cur.sync && packSyncState.get(cur.id)?.extraFiles.includes(m.file)) {
-      b.insertAdjacentHTML('beforeend', '<span class="tag man">Nicht im Gruppen-Pack</span>');
+      { const st = packSyncState.get(cur.id); b.insertAdjacentHTML('beforeend', st.revision > st.current ? '<span class="tag man">Nur bei dir</span>' : '<span class="tag upd">Noch nicht geteilt</span>'); }
     }
     const sp = r.querySelector('.t > span');
     if (u) {

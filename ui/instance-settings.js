@@ -29,6 +29,7 @@ async function renderSettings() {
   const nm = i.mods.filter((m) => kindOf(m) === 'mod').length;
   const c = $('#content');
   c.innerHTML = `<div class="isgrid">
+    <div class="card iscard span2 pack-sync" hidden></div>
     <div class="card iscard span2" id="packConfig">
       <h3>Arbeitsspeicher</h3>
       <div class="tline" style="border:0;padding:4px 0 10px"><div><span id="ramLabel">Eigenen RAM-Wert verwenden</span><small>${(sysInfo.totalMb / 1024).toFixed(0)} GB im PC · Aus = Launcher-Standard</small></div><button type="button" class="sw" id="ramSw" role="switch" aria-labelledby="ramLabel"></button></div>
@@ -42,6 +43,7 @@ async function renderSettings() {
         <div class="badges" style="margin-top:6px"><span class="badge">Minecraft ${i.mc}</span><span class="badge">${LNAME[i.loader] || i.loader}${i.loaderVersion ? ' ' + i.loaderVersion : ''}</span>${i.pack ? `<span class="badge">Modpack ${i.pack.version || ''}</span>` : ''}${i.source === 'curseforge' ? '<span class="badge">aus CurseForge</span>' : ''}</div></div>
         <button class="primary" id="isPlay">▶ Spielen</button></div>
     </div>
+
 
     <div class="card iscard"><h3>Fenstergröße</h3><p>Auflösung, in der Minecraft startet.</p>
       <select id="resSel">${RES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
@@ -69,7 +71,6 @@ async function renderSettings() {
     <div class="card iscard pack-backups"><h3>Welt-Backups</h3></div>
     <div class="card iscard pack-history"><h3>Mod-Verlauf</h3></div>
     <div class="card iscard span2 pack-crashes" hidden><h3>Probleme</h3><div class="crash-list"></div></div>
-    <div class="card iscard span2 pack-sync" hidden><h3>Gemeinsames Pack</h3></div>
 
     <div class="card iscard span2 danger-zone"><h3>Verwalten</h3><p>Erstellt am ${fmtDate(i.created)} · Ordner: ${i.id}</p>
       <div class="line"><button class="ghost" id="sRen">Umbenennen</button><button class="ghost" id="sDup">Duplizieren</button><button class="danger" id="sDel" style="margin-left:auto">Instanz löschen</button></div></div>

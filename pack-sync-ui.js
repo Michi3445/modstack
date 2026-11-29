@@ -70,34 +70,103 @@ async function setupPackSync(instance) {
   toast('Gemeinsames Pack im Chat geteilt');
 }
 
-function packDiffText(data) {
-  return [
-    data.platform && 'Minecraft / Loader: ' + data.platform,
-    ...data.added.map((item) => '+ ' + item),
-    ...data.updated.map((item) => '↻ ' + item),
-    ...data.removed.map((item) => '− ' + item),
-    ...data.manualMissing.map((item) => 'Manuell installieren: ' + item),
-    ...data.extra.map((item) => 'Nicht im Gruppen-Pack: ' + item),
-  ].filter(Boolean).join('\n');
+// ---------- Übersicht: Name des Chats, Zustand, Unterschiede ----------
+let chatNameCache = { at: 0, map: new Map() };
+async function chatNames() {
+  if (Date.now() - chatNameCache.at < 60000) return chatNameCache.map;
+  const [friends, groups] = await Promise.allSettled([api.invoke('friends:list'), api.invoke('friends:groups:list')]);
+  const map = new Map();
+  for (const row of friends.value || []) map.set(row.id, row.name);
+  for (const row of groups.value || []) map.set(row.id, row.name);
+  chatNameCache = { at: Date.now(), map };
+  return map;
+}
+const chatLabel = (id) => { const n = chatNameCache.map.get(id); return n ? '„' + n + '“' : (String(id).startsWith('g-') ? 'deiner Gruppe' : 'deinem Freund'); };
+
+// Zustand eines verknüpften Packs in einfachen Worten
+function packState(data) {
+  if (!data) return { kind: 'unknown' };
+  const changes = data.added.length + data.updated.length + data.removed.length + (data.platform ? 1 : 0);
+  if (data.revision > data.current) return { kind: 'behind', changes };
+  const mine = data.extra.length + data.added.length + data.updated.length;
+  if (mine) return { kind: 'mine', changes: mine };
+  return { kind: 'same' };
+}
+
+function diffSections(data, behind) {
+  // behind: Unterschiede kommen von den anderen. Sonst: es sind deine eigenen, noch nicht geteilten Änderungen.
+  return behind ? [
+    ['Neu im Pack', 'add', data.added],
+    ['Neue Version', 'upd', data.updated],
+    ['Wird entfernt', 'del', data.removed],
+    ['Nur bei dir (bleibt)', 'own', data.extra],
+    ['Selbst installieren', 'man', data.manualMissing],
+  ] : [
+    ['Von dir hinzugefügt', 'add', data.extra],
+    ['Von dir geändert', 'upd', data.updated],
+    ['Bei dir entfernt', 'del', data.added],
+    ['Selbst installieren', 'man', data.manualMissing],
+  ];
+}
+
+function diffList(data, behind) {
+  const box = document.createElement('div'); box.className = 'ps-diff';
+  if (data.platform) {
+    const row = document.createElement('div'); row.className = 'ps-sec upd';
+    row.innerHTML = '<b>Minecraft / Loader</b><span></span>'; row.lastChild.textContent = data.platform;
+    box.append(row);
+  }
+  for (const [title, cls, items] of diffSections(data, behind)) {
+    if (!items.length) continue;
+    const sec = document.createElement('div'); sec.className = 'ps-sec ' + cls;
+    const head = document.createElement('b'); head.textContent = title + ' · ' + items.length;
+    const list = document.createElement('ul');
+    for (const item of items.slice(0, 40)) { const li = document.createElement('li'); li.textContent = item; list.append(li); }
+    if (items.length > 40) { const li = document.createElement('li'); li.textContent = '… und ' + (items.length - 40) + ' weitere'; list.append(li); }
+    sec.append(head, list); box.append(sec);
+  }
+  return box;
+}
+
+// Dialog mit den Änderungen, gegliedert statt als langer Text
+function packDiffDialog(data, { title, okText, danger, behind = true }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog'); dialog.className = 'sync-dialog wide';
+    const head = document.createElement('div'); head.className = 'dh'; head.textContent = title;
+    const body = document.createElement('div'); body.className = 'db';
+    if (data.summary && behind) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Letzte Änderung: ' + data.summary; body.append(p); }
+    const list = diffList(data, behind);
+    body.append(list.children.length ? list : Object.assign(document.createElement('p'), { textContent: 'Die Mod-Versionen stimmen überein.' }));
+    const actions = document.createElement('div'); actions.className = 'df';
+    let ok = false;
+    const close = document.createElement('button'); close.className = 'ghost'; close.textContent = okText ? 'Abbrechen' : 'Schließen'; close.onclick = () => dialog.close();
+    actions.append(close);
+    if (okText) {
+      const yes = document.createElement('button'); yes.className = danger ? 'danger' : 'primary'; yes.textContent = okText;
+      yes.onclick = () => { ok = true; dialog.close(); };
+      actions.append(yes);
+    }
+    dialog.append(head, body, actions);
+    dialog.onclose = () => { dialog.remove(); resolve(ok); };
+    document.body.append(dialog); dialog.showModal();
+  });
 }
 
 async function checkPackBeforeJoin(instance, optional = instance.sync.optional, apply = false) {
   const data = await withLoading(() => api.invoke('friends:sync:status', { id: instance.id, optional }));
   if (data.detached) { await load(instance.id); toast('Das Pack ist jetzt eine normale Instanz.'); return; }
-  const different = data.platform || data.added.length || data.updated.length || data.removed.length;
-  const text = packDiffText(data);
-  if (!apply && !different && !data.manualMissing.length && !data.extra.length) {
-    toast('Alles gleich · Pack-Version ' + data.revision);
-    return;
-  }
-  if (!await ask({
-    title: apply ? 'Pack-Update übernehmen?' : 'Pack vergleichen · Version ' + data.revision,
-    text: text || 'Die Mod-Versionen stimmen überein.',
-    okText: apply ? 'Übernehmen' : 'Schließen', danger: apply && !!data.removed.length,
-  }) || !apply) return;
+  packSyncState.set(instance.id, data);
+  const behind = data.revision > data.current;
+  const state = packState(data);
+  if (!apply && state.kind === 'same' && !data.manualMissing.length) { toast('Alles gleich · Pack-Version ' + data.revision); return; }
+  const ok = await packDiffDialog(data, apply
+    ? { title: 'Version ' + data.revision + ' übernehmen?', okText: 'Übernehmen', danger: !!data.removed.length }
+    : { title: behind ? 'Was ist neu in Version ' + data.revision + '?' : 'Deine Änderungen', behind });
+  if (!ok) return;
   await work('Übernehme gemeinsames Pack …', () => api.invoke('friends:sync:apply', { id: instance.id, revision: data.revision, optional }));
   await load(instance.id);
   toast('Pack auf Version ' + data.revision + ' gebracht');
+  updatePackSyncStatus();
 }
 
 async function updatePackSyncStatus() {
@@ -107,6 +176,7 @@ async function updatePackSyncStatus() {
   syncingStatus = true;
   try {
     let detached = false;
+    await chatNames().catch(() => {});
     for (const instance of linked) {
       try {
         const data = await api.invoke('friends:sync:status', { id: instance.id });
@@ -119,76 +189,112 @@ async function updatePackSyncStatus() {
   } finally { syncingStatus = false; }
 }
 
+function bannerButton(label, action, primary) {
+  const b = syncButton(label, action, primary); return b;
+}
+
+// Leiste über den Mods: immer sichtbar bei gemeinsamen Packs
 function drawPackSyncBanner() {
   const banner = $('#packSyncBanner');
   const data = cur && packSyncState.get(cur.id);
-  const show = view === 'inst' && S.packSync !== false && cur?.sync && data && data.revision > data.current;
+  const show = view === 'inst' && S.packSync !== false && cur?.sync && data;
   banner.hidden = !show;
   if (!show) return;
-  const instance = cur;
-  banner.querySelector('span').textContent = 'Pack-Version ' + data.revision + ' verfügbar';
-  banner.querySelectorAll('button')[0].onclick = () => checkPackBeforeJoin(instance).catch((error) => toast(errText(error), true));
-  banner.querySelectorAll('button')[1].onclick = () => checkPackBeforeJoin(instance, instance.sync.optional, true).catch((error) => toast(errText(error), true));
+  const instance = cur, state = packState(data), who = chatLabel(data.chat);
+  const title = banner.querySelector('strong'), text = banner.querySelector('.ps-txt span'), acts = banner.querySelector('.ps-acts');
+  acts.replaceChildren();
+  banner.className = 'ps-' + state.kind;
+  if (state.kind === 'behind') {
+    title.textContent = 'Neue Pack-Version ' + data.revision + ' von ' + who;
+    text.textContent = [data.added.length && '+' + data.added.length + ' neu', data.updated.length && data.updated.length + ' aktualisiert', data.removed.length && '−' + data.removed.length + ' entfernt', data.platform && 'neue Minecraft-/Loader-Version']
+      .filter(Boolean).join(' · ') || data.summary || 'Kleine Änderungen';
+    acts.append(bannerButton('Ansehen', () => checkPackBeforeJoin(instance)), bannerButton('Übernehmen', () => checkPackBeforeJoin(instance, instance.sync.optional, true), true));
+  } else if (state.kind === 'mine') {
+    title.textContent = 'Deine Änderungen sind noch nicht geteilt';
+    text.textContent = state.changes + ' Änderung' + (state.changes === 1 ? '' : 'en') + ' gegenüber Version ' + data.revision + ' · die anderen sehen sie erst nach dem Teilen';
+    acts.append(bannerButton('Ansehen', () => checkPackBeforeJoin(instance)), bannerButton('Jetzt teilen', () => publishSync(instance.id), true));
+  } else {
+    title.textContent = 'Gemeinsames Pack mit ' + who;
+    text.textContent = 'Aktuell · Version ' + data.revision + ' · ' + data.count + ' Dateien' + (data.owner ? ' · du bist Besitzer' : '');
+    acts.append(bannerButton('Details', () => openPackSettings(instance)));
+  }
 }
 
+// Karte in den Instanz-Einstellungen
 function renderPackSync(container, instance) {
   const panel = container.querySelector('.pack-sync');
   if (S.packSync === false) return;
   panel.hidden = false;
+  panel.classList.add('ps-card');
   if (!instance.sync) {
-    panel.append(syncButton('Mit Gruppe/Freund synchronisieren', () => setupPackSync(instance), true));
+    const zone = panel.parentElement.querySelector('.danger-zone');
+    if (zone) panel.parentElement.insertBefore(panel, zone);   // ohne Verknüpfung weiter unten
+    panel.innerHTML = '<h3>Gemeinsames Pack</h3><p>Spiele dieses Pack zusammen mit Freunden oder einer Gruppe. Alle bekommen dieselben Mods, und jede Änderung kann jeder mit einem Klick übernehmen.</p>';
+    const row = document.createElement('div'); row.className = 'opts';
+    row.append(syncButton('Mit Gruppe oder Freund teilen', () => setupPackSync(instance), true));
+    panel.append(row);
     return;
   }
-  const actions = document.createElement('div'); actions.className = 'opts';
-  actions.append(syncButton('Vor dem Joinen prüfen', () => checkPackBeforeJoin(instance)));
-  actions.append(syncButton('Verknüpfung lösen', async () => {
-    if (await ask({ title: 'Verknüpfung lösen?', text: 'Die lokale Instanz bleibt erhalten.', okText: 'Lösen' })) {
+  panel.innerHTML = '<div class="ps-head"><i class="ps-ico"></i><div><h3></h3><small></small></div><span class="ps-role"></span></div><div class="ps-status"><span class="spin"></span> Prüfe Pack …</div><div class="ps-main"></div><div class="ps-more opts"></div><label class="ps-auto"><input type="checkbox"> Meine Änderungen automatisch teilen</label>';
+  panel.querySelector('h3').textContent = 'Gemeinsames Pack';
+  const auto = panel.querySelector('.ps-auto input');
+  auto.checked = autoSharePackChanges();
+  auto.onchange = async () => { S = await call('settings:set', { packSyncAuto: auto.checked }, true); if (auto.checked) sendPendingSync(); };
+  const more = panel.querySelector('.ps-more');
+  more.append(syncButton('Im Chat zeigen', async () => {
+    const options = instance.mods.filter((m) => m.projectId && m.versionId && !m.disabled).map((m) => ({ id: m.projectId, title: m.title || m.file }));
+    const choice = await syncDialog('Pack im Chat teilen', [], options, instance.sync.optional, 'Teilen');
+    if (choice) await publishSync(instance.id, { optional: choice.optional, announce: true });
+  }));
+  more.append(syncButton('Verknüpfung lösen', async () => {
+    if (await ask({ title: 'Verknüpfung lösen?', text: 'Die Instanz bleibt bei dir erhalten, bekommt aber keine Änderungen mehr aus dem Chat.', okText: 'Lösen' })) {
       await api.invoke('friends:sync:disconnect', instance.id);
       await load(instance.id);
     }
   }));
-  panel.append(actions);
-  api.invoke('friends:sync:status', { id: instance.id }).then((data) => {
+  Promise.all([api.invoke('friends:sync:status', { id: instance.id }), chatNames().catch(() => null)]).then(([data]) => {
     if (!panel.isConnected) return;
     if (data.detached) { load(instance.id); return; }
-    const status = document.createElement('p');
-    status.textContent = data.name + ' · Pack-Version ' + data.current + ' von ' + data.revision;
-    actions.before(status);
-    if (data.owner) {
-      actions.append(syncButton('Pack im Chat teilen', async () => {
-        const options = instance.mods.filter((m) => m.projectId && m.versionId && !m.disabled)
-          .map((m) => ({ id: m.projectId, title: m.title || m.file }));
-        const choice = await syncDialog('Pack im Chat teilen', [], options, instance.sync.optional, 'Teilen');
-        if (choice) await publishSync(instance.id, { optional: choice.optional, announce: true });
-      }));
-      actions.append(syncButton('Besitz übertragen', async () => {
-        const chat = instance.sync.chat;
-        const rows = chat.startsWith('g-') ? await api.invoke('friends:groups:members', chat) : await api.invoke('friends:list');
-        const members = rows.filter((row) => chat.startsWith('g-') ? row.state === 'member' && !row.self : row.id === chat && row.accepted)
-          .map((row) => ({ id: row.uid, name: row.name }));
-        if (!members.length) { toast('In diesem Chat gibt es kein weiteres Mitglied.'); return; }
-        const choice = await syncDialog('Pack-Besitz übertragen', members, [], [], 'Übertragen');
-        if (choice) await publishSync(instance.id, { transfer: choice.pick });
-      }));
-    }
-    if (!data.owner && data.revision === data.current) actions.append(syncButton('Meine Änderungen teilen', () => publishSync(instance.id)));
-    if (!data.owner || data.revision > data.current) {
-      actions.append(syncButton('Übernehmen', async () => {
-        const choice = data.optional.length ? await syncDialog('Optionale Dateien', [], data.optional, instance.sync.optional, 'Änderungen ansehen') : { optional: [] };
+    packSyncState.set(instance.id, data);
+    const who = chatLabel(data.chat), state = packState(data);
+    panel.querySelector('h3').textContent = data.name;
+    panel.querySelector('.ps-head small').textContent = 'mit ' + who + ' · Minecraft ' + data.mc + ' · ' + (LNAME[data.loader] || data.loader) + ' · ' + data.count + ' Dateien';
+    const role = panel.querySelector('.ps-role'); role.textContent = data.owner ? 'Besitzer' : 'Mitglied';
+    role.title = data.owner ? 'Du hast das Pack erstellt.' : 'Du kannst Mods hinzufügen und ändern, alle anderen bekommen sie dann auch.';
+    const status = panel.querySelector('.ps-status'), main = panel.querySelector('.ps-main');
+    status.className = 'ps-status ' + state.kind;
+    const steps = { behind: '⬇ Neue Version ' + data.revision + ' ist da (du hast ' + data.current + ')', mine: '⬆ Deine Änderungen sind noch nicht geteilt', same: '✓ Alles aktuell · Version ' + data.revision };
+    status.textContent = steps[state.kind];
+    if (data.summary) { const s = document.createElement('small'); s.textContent = 'Letzte Änderung: ' + data.summary; status.append(s); }
+    if (state.kind !== 'same') main.append(diffList(data, state.kind === 'behind'));
+    const row = document.createElement('div'); row.className = 'opts';
+    if (state.kind === 'behind') {
+      row.append(syncButton('Version ' + data.revision + ' übernehmen', async () => {
+        const choice = data.optional.length ? await syncDialog('Optionale Dateien', [], data.optional, instance.sync.optional, 'Weiter') : { optional: instance.sync.optional || [] };
         if (choice) await checkPackBeforeJoin(instance, choice.optional, true);
       }, true));
-    }
+    } else if (state.kind === 'mine') row.append(syncButton('Jetzt teilen', () => publishSync(instance.id), true));
+    if (row.children.length) main.append(row);
+    if (data.owner) more.prepend(syncButton('Besitz übertragen', async () => {
+      const chat = instance.sync.chat;
+      const rows = chat.startsWith('g-') ? await api.invoke('friends:groups:members', chat) : await api.invoke('friends:list');
+      const members = rows.filter((r) => chat.startsWith('g-') ? r.state === 'member' && !r.self : r.id === chat && r.accepted).map((r) => ({ id: r.uid, name: r.name }));
+      if (!members.length) { toast('In diesem Chat gibt es kein weiteres Mitglied.'); return; }
+      const choice = await syncDialog('Pack-Besitz übertragen', members, [], [], 'Übertragen');
+      if (choice) await publishSync(instance.id, { transfer: choice.pick });
+    }));
+    drawPackSyncBanner();
   }).catch((error) => {
-    const hint = document.createElement('p'); hint.textContent = errText(error); actions.before(hint);
+    const status = panel.querySelector('.ps-status'); status.className = 'ps-status err'; status.textContent = errText(error);
   });
 }
 
 async function publishSync(id, options = {}) {
-  await api.invoke('friends:sync:publish', { id, ...options });
+  await work('Teile Pack-Änderungen …', () => api.invoke('friends:sync:publish', { id, ...options }));
   await load();
-  toast('Pack-Synchronisierung aktualisiert');
+  toast(options.transfer ? 'Besitz übertragen' : 'Änderungen mit allen geteilt');
+  updatePackSyncStatus();
 }
-
 async function sendPendingSync() {
   if (publishingSync || busy || S.packSync === false) return;
   const [id] = pendingSyncChanges;
@@ -211,15 +317,16 @@ async function sendPendingSync() {
 }
 
 function renderSharedSyncCard(bubble, row, chat, closeProfile = () => {}) {
-  const title = document.createElement('strong');
-  title.textContent = 'Gemeinsames Pack: ' + row.title + ' · Version ' + row.revision;
-  const summary = document.createElement('small'); summary.textContent = row.summary;
-  bubble.append(title, summary);
+  bubble.classList.add('ps-chat');
+  const tag = document.createElement('span'); tag.className = 'ps-chat-tag'; tag.textContent = '👥 Gemeinsames Pack';
+  const title = document.createElement('strong'); title.textContent = row.title;
+  const summary = document.createElement('small'); summary.textContent = 'Version ' + row.revision + ' · ' + row.summary;
+  bubble.append(tag, title, summary);
   if (S.packSync === false) return;
   bubble.append(syncButton('Beitreten', async () => {
     closeProfile();
     const linked = insts.find((instance) => instance.sync?.packId === row.content);
-    if (linked) { openPackSettings(linked); return; }
+    if (linked) { closeProfile(); openPackSettings(linked); return; }
     const card = await api.invoke('friends:sync:card', { key: row.content, chat });
     if (card.manual.length && !await ask({ title: 'Manuelle Dateien', text: card.manual.join('\n'), okText: 'Weiter' })) return;
     const choice = await syncDialog('Gemeinsames Pack beitreten', [], card.optional, [], 'Beitreten');
