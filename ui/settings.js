@@ -80,6 +80,7 @@ function lights() {
 }
 
 // Themen: mehrere Einstellungen mit einem Klick
+const DEFAULT_THEME = 'ozean'; // Thema beim ersten Start und nach „Design zurücksetzen“
 const THEMES = {
   standard: ['Standard', { accent: 'neon', base: 'dunkel', fx: 'aurora', roomStyle: 'synth', room: true, xmas: false }],
   weihnachten: ['Weihnachten', { accent: 'weihnachten', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: true }],
@@ -292,8 +293,8 @@ const designOpen = new Set(['theme']);
 const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'glassStyle', 'liquidRefract', 'windowTransparent', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
   'railLabels', 'showBadges', 'showSkin', 'skinActions', 'nameTag', 'showCape', 'room', 'roomStyle', 'showDetails', 'showCards', 'showFriendsSkins', 'showOfflineFriends'];
 async function resetDesign() {
-  if (!await ask({ title: 'Design zurücksetzen?', text: 'Farben, Hintergrund, Schrift, Größe, Startseite und 3D-Figur gehen auf Standard. Alles andere bleibt.', okText: 'Zurücksetzen' })) return;
-  await setS(Object.fromEntries(DESIGN_KEYS.map((key) => [key, undefined])));
+  if (!await ask({ title: 'Design zurücksetzen?', text: 'Farben, Hintergrund, Schrift, Größe, Startseite und 3D-Figur gehen auf Standard (Thema Ozean). Alles andere bleibt.', okText: 'Zurücksetzen' })) return;
+  await setS({ ...Object.fromEntries(DESIGN_KEYS.map((key) => [key, undefined])), ...THEMES[DEFAULT_THEME][1], glassStyle: 'classic', bgVer: Date.now() });
   call('win:zoomSet', 1, true).catch(() => {});
   if (view === 'home') renderHome();
   toast('Design zurückgesetzt');

@@ -296,6 +296,8 @@ async function dropFiles(fileList) {
     prefetchInstances(),
   ]);
   S = settings || {}; account = acc;
+  // Erster Start (noch keine Einstellungen): Ozean als Start-Thema
+  if (!Object.keys(S).length) S = await call('settings:set', { ...THEMES[DEFAULT_THEME][1], glassStyle: 'classic', bgVer: Date.now() }, true).catch(() => S);
   applySettings();
   setupWindowLook();
   if (S.uiScale) call('win:zoomSet', S.uiScale, true).catch(() => {});
