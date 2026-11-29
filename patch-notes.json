@@ -1,21 +1,13 @@
 {
-  "version": "1.31.0",
+  "version": "1.32.0",
   "changes": [
     {
-      "title": "Neu: Skins",
-      "text": "In der linken Leiste gibt es jetzt „Skins“. Dort sammelst du Minecraft-Skins, siehst sie dir in 3D an und stellst Classic oder Slim ein. Skins kommen per Datei, per Drag & Drop (.png) oder als Kopie vom Skin eines anderen Spielers dazu. Dein aktueller Skin lässt sich als Sicherung speichern."
+      "title": "Experimentell: Minecraft ohne Launcher starten",
+      "text": "Unter Einstellungen › Experimentell gibt es „Ohne Mojang-Launcher spielen“. Dann startet „Spielen“ Minecraft direkt aus Modstack mit deinem Microsoft-Konto, wie bei Prism oder CurseForge. Fehlende Spieldateien und Java lädt Modstack selbst. Funktioniert mit Vanilla, Fabric, Quilt, Forge und NeoForge. Standardmäßig aus."
     },
     {
-      "title": "Skin auf der Startseite",
-      "text": "Mit „Auf Startseite zeigen“ trägt deine Figur auf der Startseite einen Skin aus deiner Sammlung."
-    },
-    {
-      "title": "Skin übernehmen",
-      "text": "„Auf minecraft.net übernehmen“ öffnet die offizielle Skin-Seite und zeigt die Datei im Explorer. Dort hochladen und speichern, dann trägst du den Skin auch im Spiel. Direkt aus Modstack geht das nicht, weil Microsoft das nur für freigegebene Apps erlaubt."
-    },
-    {
-      "title": "Experimentell: Skin direkt wechseln",
-      "text": "Unter Einstellungen › Experimentell kannst du dich mit Microsoft anmelden (im Browser, Modstack sieht dein Passwort nie). Dann zieht „Jetzt anziehen“ einen Skin sofort im Spiel an. Standardmäßig aus, und es braucht eine eigene, von Mojang freigegebene App-ID."
+      "title": "Microsoft-Anmeldung ohne eigene App-ID",
+      "text": "Modstack bringt jetzt seine eigene Microsoft-App mit, du musst keine App-ID mehr eintragen. Die Anmeldung für Minecraft funktioniert, sobald Mojang die Modstack-App freigegeben hat."
     }
   ]
 }
