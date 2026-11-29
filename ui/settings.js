@@ -1,0 +1,479 @@
+// ---------- Design / Einstellungen ----------
+const ACCENTS = { gruen: ['Grün', '#3fb950', '#2ea043'], blau: ['Blau', '#4c8dff', '#2f6fe0'], lila: ['Lila', '#a371f7', '#8957e5'], tuerkis: ['Türkis', '#2bc4b4', '#1c9c8f'], orange: ['Orange', '#f0883e', '#cf6a22'], pink: ['Pink', '#ec6cb9', '#c94f9b'], rot: ['Rot', '#f85149', '#d03530'] };
+const GRADS = { neon: ['Neon', '#3fb950', '#22c3ee'], aurora: ['Aurora', '#2bd4a4', '#7b5cff'], ozean: ['Ozean', '#2f80ff', '#22d3ee'], sunset: ['Sonnenuntergang', '#ff8a3d', '#ff3d81'], candy: ['Candy', '#ec6cb9', '#8b5cf6'], lava: ['Lava', '#f85149', '#f5a524'], galaxy: ['Galaxie', '#6d5cff', '#e04fd0'], gold: ['Gold', '#f5c542', '#e0782b'], weihnachten: ['Weihnachten', '#e5383b', '#2fa84f'], frost: ['Frost', '#8fd3ff', '#c9b8ff'] };
+const accentOf = (k) => { const g = GRADS[k]; if (g) return { c1: g[1], c2: g[2], grad: true }; const a = ACCENTS[k] || GRADS.neon; return ACCENTS[k] ? { c1: a[1], c2: a[2], grad: false } : { c1: a[1], c2: a[2], grad: true }; };
+const BASES = {
+  dunkel: ['Dunkel', { bg0: '#101216', bg1: '#14161b', bg2: '#1a1d23', bg3: '#21252d', bg4: '#2a2f39', line: '#2a2e37' }],
+  mitternacht: ['Mitternacht', { bg0: '#0a0f1e', bg1: '#0e1427', bg2: '#131a30', bg3: '#1a2340', bg4: '#232e4f', line: '#222c48' }],
+  lila: ['Lila Nacht', { bg0: '#0d0916', bg1: '#120d1f', bg2: '#181229', bg3: '#211936', bg4: '#2b2145', line: '#271e3b' }],
+  wald: ['Wald', { bg0: '#070e0a', bg1: '#0b1510', bg2: '#101c16', bg3: '#17271f', bg4: '#20342a', line: '#1b2a22' }],
+  schwarz: ['Schwarz', { bg0: '#000000', bg1: '#060708', bg2: '#0d0f12', bg3: '#16191e', bg4: '#21252c', line: '#1b1e24' }],
+};
+const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Arial, sans-serif'], rund: ['Rund', '"Trebuchet MS", "Segoe UI", sans-serif'], mono: ['Mono', '"Cascadia Code", Consolas, monospace'] };
+const FX = { aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
+
+// Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
+function snowfall(cv, opt = {}) {
+  const ctx = cv.getContext('2d');
+  let w = 0, h = 0, flakes = [], last = performance.now();
+  const mk = (any) => ({ x: Math.random() * w, y: any ? Math.random() * h : -6, r: Math.random() * 2.3 + 0.5, s: 14 + Math.random() * 34, p: Math.random() * 6.3, a: 0.35 + Math.random() * 0.6 });
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1;
+    w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    flakes = Array.from({ length: Math.round(w * h / (opt.density || 8000)) }, () => mk(true));
+  };
+  const draw = (now) => {
+    if (!cv.isConnected) return;
+    const t = now / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, w, h);
+    for (const f of flakes) {
+      f.y += f.s * dt * (0.5 + f.r / 2.5); f.x += Math.sin(t * 0.7 + f.p) * 14 * dt + 4 * dt;
+      if (f.y > h + 6 || f.x > w + 6) Object.assign(f, mk(false));
+      ctx.globalAlpha = f.a; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (S.animations !== false) requestAnimationFrame(draw);
+  };
+  resize(); new ResizeObserver(resize).observe(cv);
+  requestAnimationFrame(draw);
+}
+
+// 3D-Raum auf der Startseite
+const ROOMS = { synth: 'Synthwave', winter: 'Winter', none: 'Aus' };
+const roomStyle = () => (S.room === false ? 'none' : (ROOMS[S.roomStyle] ? S.roomStyle : 'synth'));
+function roomHTML() {
+  const st = roomStyle();
+  if (st === 'winter') return '<div class="room winter"><div class="moon"></div><div class="trees l"></div><div class="trees r"></div><div class="snowline"></div><i class="floor"></i><canvas class="rsnow"></canvas></div>';
+  if (st === 'synth') return '<div class="room synth"><div class="sunglow"></div><div class="sun"></div><div class="horizon"></div><i class="floor"></i></div>';
+  return '';
+}
+
+// Horizont des Raums genau auf Fusshoehe der Figur legen (sonst ueberlappt es je nach Fenstergroesse)
+let roomRO = null;
+function placeRoom() {
+  const room = document.querySelector('.home-l .room'), hl = document.querySelector('.home-l');
+  if (!room || !hl) return;
+  const sk = $('#hSkin');
+  const useSkin = sk && sk.style.display !== 'none' && sk.getBoundingClientRect().height > 80;
+  const ref = useSkin ? sk : document.querySelector('.home-l .launch');
+  if (!ref) return;
+  const r = ref.getBoundingClientRect(), h = hl.getBoundingClientRect();
+  const y = useSkin ? r.bottom - h.top + hl.scrollTop - 60 : r.top - h.top + hl.scrollTop - 26;
+  room.style.setProperty('--hz', Math.round(y) + 'px');
+}
+function watchRoom() {
+  if (roomRO) roomRO.disconnect();
+  const hl = document.querySelector('.home-l'); if (!hl) return;
+  roomRO = new ResizeObserver(() => placeRoom()); roomRO.observe(hl);
+  placeRoom();
+}
+
+// Weihnachts-Lichterkette unter der Titelleiste
+function lights() {
+  let el = $('#lights');
+  if (!S.xmas) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'lights'; $('#titlebar').appendChild(el); window.addEventListener('resize', () => S.xmas && lights()); }
+  el.innerHTML = '';
+  const n = Math.ceil(innerWidth / 38);
+  for (let k = 0; k < n; k++) { const b = document.createElement('i'); b.className = 'c' + (k % 4); b.style.left = (k * 38 + 15) + 'px'; b.style.animationDelay = ((k % 4) * 0.4) + 's'; el.appendChild(b); }
+}
+
+// Themen: mehrere Einstellungen mit einem Klick
+const THEMES = {
+  standard: ['Standard', { accent: 'neon', base: 'dunkel', fx: 'aurora', roomStyle: 'synth', room: true, xmas: false }],
+  weihnachten: ['Weihnachten', { accent: 'weihnachten', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: true }],
+  synthwave: ['Synthwave', { accent: 'sunset', base: 'lila', fx: 'grid', roomStyle: 'synth', room: true, xmas: false }],
+  frost: ['Frost', { accent: 'frost', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: false }],
+  nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'synth', room: true, xmas: false }],
+  ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'waves', roomStyle: 'none', room: true, xmas: false }],
+  wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'none', room: true, xmas: false }],
+};
+const themeActive = (k) => Object.entries(THEMES[k][1]).every(([a, b]) => (a === 'roomStyle' ? roomStyle() === b : a === 'xmas' ? !!S.xmas === b : a === 'room' ? true : (S[a] || { accent: 'neon', base: 'dunkel', fx: 'aurora' }[a]) === b));
+
+let stopStars = null;
+function starfield(cv) {
+  const ctx = cv.getContext('2d');
+  let w = 0, h = 0, stars = [], raf = 0, shoot = null, last = performance.now();
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1;
+    w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(w * h / 2400);
+    stars = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.5 + 0.4, p: Math.random() * 6.3, s: 0.5 + Math.random() * 1.6, c: Math.random() < 0.25 }));
+  };
+  const cs = getComputedStyle(document.documentElement);
+  const c1 = cs.getPropertyValue('--c1').trim() || '#fff', c2 = cs.getPropertyValue('--c2').trim() || '#fff';
+  const draw = (now) => {
+    const t = now / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, w, h);
+    for (const st of stars) {
+      st.y -= st.r * dt * 2.2; if (st.y < -2) { st.y = h + 2; st.x = Math.random() * w; }
+      const a = 0.25 + 0.75 * Math.abs(Math.sin(t * st.s + st.p));
+      ctx.globalAlpha = a; ctx.fillStyle = st.c ? (st.r > 0.9 ? c1 : c2) : '#ffffff';
+      ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 6.283); ctx.fill();
+    }
+    if (!shoot && Math.random() < dt * 0.12) shoot = { x: Math.random() * w * 0.8 + w * 0.2, y: Math.random() * h * 0.4, l: 0 };
+    if (shoot) {
+      shoot.l += dt * 1.4; const len = 140, x = shoot.x - shoot.l * 600, y = shoot.y + shoot.l * 300;
+      const g = ctx.createLinearGradient(x, y, x + len, y - len / 2);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = Math.max(0, 1 - shoot.l); ctx.strokeStyle = g; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len / 2); ctx.stroke();
+      if (shoot.l > 1) shoot = null;
+    }
+    ctx.globalAlpha = 1;
+    if (S.animations !== false) raf = requestAnimationFrame(draw);
+  };
+  resize(); const ro = new ResizeObserver(resize); ro.observe(cv);
+  raf = requestAnimationFrame(draw);
+  return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+}
+
+async function renderBg() {
+  const bg = $('#bg');
+  if (stopStars) { stopStars(); stopStars = null; }
+  const fx = S.fx || 'aurora';
+  bg.className = 'fx-' + fx; bg.innerHTML = '';
+  bg.style.opacity = Math.max(0.1, (S.fxStrength ?? 100) / 100);
+  if (fx === 'aurora') bg.innerHTML = '<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>';
+  else if (fx === 'snow') { bg.innerHTML = '<div class="blob b1" style="opacity:.16"></div><div class="blob b2" style="opacity:.12"></div>'; const cv = document.createElement('canvas'); bg.appendChild(cv); snowfall(cv, { density: 7000 }); }
+  else if (fx === 'waves') bg.innerHTML = '<div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div>';
+  else if (fx === 'stars') { const cv = document.createElement('canvas'); bg.appendChild(cv); stopStars = starfield(cv); bg.insertAdjacentHTML('afterbegin', '<div class="blob b1" style="opacity:.18"></div><div class="blob b2" style="opacity:.14"></div>'); }
+  else if (fx === 'image') {
+    let url = null; try { url = await call('bg:get', undefined, true); } catch {}
+    if ((S.fx || 'aurora') !== 'image') return;
+    if (url) { const d = document.createElement('div'); d.className = 'img'; d.style.backgroundImage = `url("${url}")`; d.style.filter = `blur(${S.bgBlur ?? 6}px)`; bg.appendChild(d); }
+  }
+}
+
+let lastBgKey = '';
+function applySettings() {
+  const r = document.documentElement.style;
+  const a = accentOf(S.accent || 'neon');
+  r.setProperty('--accent', a.c1); r.setProperty('--accent2', a.c2);
+  r.setProperty('--c1', a.c1); r.setProperty('--c2', a.c2);
+  r.setProperty('--grad', `linear-gradient(135deg, ${a.c1}, ${a.c2})`);
+  const b = (BASES[S.base] || BASES.dunkel)[1];
+  for (const k in b) r.setProperty('--' + k, b[k]);
+  r.setProperty('--font', (FONTS[S.font] || FONTS.system)[1]);
+  document.body.classList.toggle('noanim', S.animations === false);
+  document.body.classList.toggle('nolabels', S.railLabels === false);
+  document.body.classList.toggle('glass', S.glass !== false);
+  document.body.classList.toggle('compact', !!S.compact);
+  r.setProperty('--fs', (S.fontSize || 13) + 'px');
+  $('#main').className = '';
+  lights();
+  const key = [S.fx, S.accent, S.animations, S.bgBlur, S.bgVer].join('|');
+  if (key !== lastBgKey) { lastBgKey = key; renderBg(); }
+  $('#bg').style.opacity = Math.max(0.1, (S.fxStrength ?? 100) / 100);
+  call('win:overlay', { color: b.bg0 }, true).catch(() => {});
+}
+async function setS(patch) { S = await call('settings:set', patch); applySettings(); renderSettingsBody(); if (view === 'home' && ('playerName' in patch || 'showSkin' in patch || 'nameTag' in patch || 'showCape' in patch || 'animations' in patch || 'room' in patch || 'showDetails' in patch || 'roomStyle' in patch || 'showCards' in patch || 'skinActions' in patch)) renderHome(); }
+
+let setSec = 'look', setQuery = '';
+const SET_GROUPS = [
+  ['Modstack', [['general', 'Allgemein'], ['look', 'Darstellung'], ['ui', 'Oberfläche'], ['home', 'Startseite']]],
+  ['Minecraft', [['defaults', 'Modpack-Standards'], ['play', 'Spielstart'], ['keybinds', 'Tastenbelegung']]],
+  ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['about', 'Über Modstack']]],
+];
+const SECS = SET_GROUPS.flatMap(([group, sections]) => sections.map(([key, label]) => [key, label, group]));
+function selectSetting(key) {
+  setSec = key;
+  setQuery = $('#snav .setsearch').value = '';
+  renderSettingsBody(true);
+}
+function openSettings(section) {
+  if (document.querySelector('dialog[open]')) return;
+  if (SECS.some(([key]) => key === section)) { setSec = section; setQuery = ''; }
+  const nav = $('#snav'); nav.innerHTML = '';
+  const q = document.createElement('input'); q.type = 'search'; q.className = 'setsearch'; q.placeholder = 'Einstellungen suchen'; q.value = setQuery;
+  q.setAttribute('aria-label', q.placeholder);
+  q.oninput = () => { setQuery = q.value; renderSettingsBody(true); };
+  nav.appendChild(q);
+  for (const [group, sections] of SET_GROUPS) {
+    const block = document.createElement('section');
+    const title = document.createElement('h3'); title.textContent = group;
+    block.append(title);
+    for (const [key, label] of sections) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.k = key; button.textContent = label;
+      if (key === 'updates') {
+        const count = document.createElement('span'); count.className = 'n'; count.id = 'snavUpd';
+        button.append(count);
+      }
+      button.onclick = () => selectSetting(key);
+      block.append(button);
+    }
+    nav.append(block);
+  }
+  renderSettingsBody(true); $('#setDlg').showModal();
+  (nav.querySelector('[aria-current="page"]') || q).focus();
+}
+$('#railSet').onclick = () => openSettings();
+$('#setClose').onclick = () => $('#setDlg').close();
+$('#setDir').onclick = () => call('app:openRoot');
+
+function optRow(cur0, entries, onPick, deco) {
+  const w = document.createElement('div'); w.className = 'opts';
+  for (const [k, label] of entries) {
+    const o = document.createElement('div'); o.className = 'opt' + (k === cur0 ? ' on' : '');
+    if (deco) o.appendChild(deco(k));
+    o.appendChild(document.createTextNode(label));
+    o.onclick = () => onPick(k); w.appendChild(o);
+  }
+  return w;
+}
+function sec(title, text, el) {
+  const s = document.createElement('div'); s.className = 'sec';
+  s.innerHTML = '<h4></h4><p></p>'; s.firstChild.textContent = title; s.children[1].textContent = text || '';
+  if (!text) s.children[1].style.display = 'none';
+  if (el) s.appendChild(el); return s;
+}
+function toggleLine(label, hint, on, fn) {
+  const d = document.createElement('div'); d.className = 'tline';
+  d.innerHTML = '<div><span></span><small></small></div><div class="sw"></div>';
+  d.querySelector('span').textContent = label; d.querySelector('small').textContent = hint || '';
+  const sw = d.querySelector('.sw'); sw.classList.toggle('on', on); sw.onclick = () => fn(!on);
+  return d;
+}
+function toggles(list) { const t = document.createElement('div'); for (const x of list) t.appendChild(toggleLine(...x)); return t; }
+function slider(label, min, max, step, value, fmt, onInput, onChange) {
+  const d = document.createElement('div'); d.className = 'line'; d.style.cssText = 'display:flex;gap:10px;align-items:center;margin:4px 0';
+  d.innerHTML = '<span style="width:120px;color:var(--muted)"></span><input type="range"><b style="width:70px;text-align:right"></b>';
+  d.firstChild.textContent = label;
+  const r = d.querySelector('input'), v = d.querySelector('b');
+  Object.assign(r, { min, max, step }); r.value = value; v.textContent = fmt(+r.value);
+  r.oninput = () => { v.textContent = fmt(+r.value); onInput && onInput(+r.value); };
+  r.onchange = () => onChange(+r.value);
+  return d;
+}
+function btns(list) { const d = document.createElement('div'); d.className = 'opts'; for (const [l, fn, cls] of list) { const b = document.createElement('button'); b.className = cls || 'ghost'; b.textContent = l; b.onclick = () => fn(b); d.appendChild(b); } return d; }
+const saveQuiet = (patch) => call('settings:set', patch).then((s) => { S = s; return s; });
+const dot = (bg, extra) => Object.assign(document.createElement('span'), { className: 'sw-dot', style: `background:${bg};${extra || ''}` });
+const fmtBytes = (b) => b > 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b > 1048576 ? (b / 1048576).toFixed(0) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+const SET_BUILD = {
+  look(c) {
+    const th = document.createElement('div'); th.className = 'themes';
+    for (const [k, [label, set]] of Object.entries(THEMES)) {
+      const a = accentOf(set.accent), b = BASES[set.base][1];
+      const d = document.createElement('div'); d.className = 'theme' + (themeActive(k) ? ' on' : '');
+      d.innerHTML = `<div class="pv" style="background:radial-gradient(ellipse at 30% 30%, ${a.c1}55, transparent 60%), radial-gradient(ellipse at 80% 90%, ${a.c2}55, transparent 60%), ${b.bg1}"><span style="position:absolute;left:10px;bottom:9px;width:42px;height:12px;border-radius:6px;background:linear-gradient(135deg, ${a.c1}, ${a.c2})"></span>${set.xmas ? '<span style="position:absolute;right:10px;top:8px;font-size:15px">❄</span>' : ''}</div><b></b>`;
+      d.querySelector('b').textContent = label;
+      d.onclick = () => setS({ ...set, bgVer: Date.now() });
+      th.appendChild(d);
+    }
+    c.appendChild(sec('Themen', 'Stellt Farben, Hintergrund und 3D-Raum mit einem Klick passend ein. Danach kannst du alles einzeln anpassen.', th));
+    c.appendChild(sec('Extras', '', toggles([['Weihnachts-Lichterkette', 'Blinkende Lichter unter der Titelleiste', !!S.xmas, (v) => setS({ xmas: v })]])));
+    const curA = S.accent || 'neon';
+    c.appendChild(sec('Farbverlauf', 'Verlauf für Knöpfe, Markierungen und Hintergrund-Effekte.',
+      optRow(curA, Object.entries(GRADS).map(([k, v]) => [k, v[0]]), (k) => setS({ accent: k }), (k) => dot(`linear-gradient(135deg, ${GRADS[k][1]}, ${GRADS[k][2]})`))));
+    c.appendChild(sec('Einfarbig', 'Oder lieber eine einzelne Farbe.',
+      optRow(curA, Object.entries(ACCENTS).map(([k, v]) => [k, v[0]]), (k) => setS({ accent: k }), (k) => dot(ACCENTS[k][1]))));
+    c.appendChild(sec('Grundfarbe', 'Farbe der Flächen und Leisten.',
+      optRow(S.base || 'dunkel', Object.entries(BASES).map(([k, v]) => [k, v[0]]), (k) => setS({ base: k }), (k) => dot(BASES[k][1].bg2, 'border:1px solid #444'))));
+    const fxBox = document.createElement('div');
+    fxBox.appendChild(optRow(S.fx || 'aurora', Object.entries(FX), async (k) => {
+      if (k === 'image') {
+        let have = null; try { have = await call('bg:get', undefined, true); } catch {}
+        if (!have && !await chooseBackground()) return;
+      }
+      setS({ fx: k, bgVer: Date.now() });
+    }));
+    const sl = document.createElement('div'); sl.style.marginTop = '12px';
+    sl.appendChild(slider('Stärke', 10, 100, 5, S.fxStrength ?? 100, (v) => v + ' %', (v) => { $('#bg').style.opacity = v / 100; }, (v) => saveQuiet({ fxStrength: v })));
+    if (S.fx === 'image') {
+      sl.appendChild(slider('Unschärfe', 0, 30, 1, S.bgBlur ?? 6, (v) => v + ' px', (v) => { const im = $('#bg .img'); if (im) im.style.filter = `blur(${v}px)`; },
+        (v) => saveQuiet({ bgBlur: v }).then(() => { lastBgKey = [S.fx, S.accent, S.animations, S.bgBlur, S.bgVer].join('|'); })));
+      sl.appendChild(btns([['Anderes Bild ...', async () => { if (await chooseBackground()) setS({ bgVer: Date.now() }); }], ['Bild entfernen', async () => { await call('bg:clear'); setS({ fx: 'aurora' }); }]]));
+    }
+    fxBox.appendChild(sl);
+    c.appendChild(sec('Hintergrund-Effekt', 'Animierter Hintergrund hinter der ganzen App, in deinen Akzentfarben.', fxBox));
+    c.appendChild(sec('Glas', '', toggles([['Glas-Effekt', 'Leisten, Karten und Fenster sind durchscheinend', S.glass !== false, (v) => setS({ glass: v })]])));
+  },
+  ui(c) {
+    c.appendChild(sec('Schrift', 'Schriftart in der ganzen App.',
+      optRow(S.font || 'system', Object.entries(FONTS).map(([k, v]) => [k, v[0]]), (k) => setS({ font: k }), (k) => Object.assign(document.createElement('b'), { textContent: 'Aa', style: `font-family:${FONTS[k][1]}` }))));
+    const g = document.createElement('div');
+    g.appendChild(slider('Schriftgröße', 11, 16, 0.5, S.fontSize ?? 13, (v) => v + ' px', (v) => document.documentElement.style.setProperty('--fs', v + 'px'), (v) => saveQuiet({ fontSize: v })));
+    g.appendChild(slider('Oberfläche', 80, 140, 5, Math.round((S.uiScale ?? 1) * 100), (v) => v + ' %', null, (v) => { call('win:zoomSet', v / 100); saveQuiet({ uiScale: v / 100 }); }));
+    c.appendChild(sec('Größe', 'Schrift und gesamte Oberfläche vergrößern oder verkleinern.', g));
+    c.appendChild(sec('Verhalten', '', toggles([
+      ['Animationen', 'Übergänge, bewegte Hintergründe, Skin-Animationen', S.animations !== false, (v) => setS({ animations: v })],
+      ['Kompakte Listen', 'Mehr Einträge auf einmal sehen', !!S.compact, (v) => setS({ compact: v })],
+      ['Automatische Instanz-Bilder', 'Instanzen ohne eigenes Bild bekommen ein gezeichnetes Motiv', S.autoIcons !== false, (v) => setS({ autoIcons: v }).then(() => { renderList(); renderHead(); if (view === 'home') renderHome(); })],
+      ['Beschriftung in der Seitenleiste', 'Text unter den Symbolen links', S.railLabels !== false, (v) => setS({ railLabels: v })],
+      ['Update-Zähler anzeigen', 'Zahl der Updates an Instanzen und in der Seitenleiste', S.showBadges !== false, (v) => setS({ showBadges: v }).then(refreshUpdBadges)],
+      ['Vor dem Löschen nachfragen', 'Bei Mods und Instanzen', S.confirmDelete !== false, (v) => setS({ confirmDelete: v })],
+    ])));
+  },
+  home(c) {
+    c.appendChild(sec('Spielfigur', '', toggles([
+      ['Skin anzeigen', 'Deine Spielfigur in 3D', S.showSkin !== false, (v) => setS({ showSkin: v })],
+      ['Zufällige Aktionen', 'Kopf kratzen, winken, strecken und mehr', S.skinActions !== false, (v) => setS({ skinActions: v })],
+      ['Namensschild', 'Name über dem Kopf', S.nameTag !== false, (v) => setS({ nameTag: v })],
+      ['Umhang', 'Falls dein Konto einen hat', S.showCape !== false, (v) => setS({ showCape: v })],
+    ])));
+    c.appendChild(sec('3D-Raum', 'Szene hinter deiner Spielfigur. Auch direkt auf der Startseite oben rechts umschaltbar.',
+      optRow(roomStyle(), Object.entries(ROOMS), (k) => setS({ roomStyle: k, room: true }))));
+    c.appendChild(sec('Inhalte', '', toggles([
+      ['Instanz-Details', 'Spalte rechts mit Spielzeit, Welten und Mods', S.showDetails !== false, (v) => setS({ showDetails: v })],
+      ['Online-Freunde als 3D-Skins', 'Zeigt die Minecraft-Figuren deiner Online-Freunde hinter deinem Skin.', S.showFriendsSkins !== false, (v) => setS({ showFriendsSkins: v }).then(() => { if (view === 'home') renderHome(); })],
+      ['Offline-Freunde ausgegraut zeigen', 'Freie Plätze neben deinem Skin mit Freunden füllen, die gerade nicht online sind.', S.showOfflineFriends !== false, (v) => setS({ showOfflineFriends: v }).then(() => { if (view === 'home') renderHome(); })],
+      ['Instanz-Karten', 'Alle Instanzen als Karten unter dem Spielen-Knopf', S.showCards !== false, (v) => setS({ showCards: v })],
+    ])));
+  },
+  general(c) {
+    const inp = document.createElement('input'); inp.style.width = '320px'; inp.placeholder = account ? account.name + ' (aus dem Launcher)' : 'Spielername';
+    inp.value = S.playerName || ''; inp.spellcheck = false;
+    inp.onchange = () => setS({ playerName: inp.value.trim() });
+    c.appendChild(sec('Spielername', account ? 'Wird automatisch aus dem Minecraft-Launcher gelesen. Nur ausfüllen, wenn ein anderer Name angezeigt werden soll.' : 'Kein Konto im Minecraft-Launcher gefunden. Trag deinen Namen ein, um deinen Skin zu sehen.', inp));
+    c.appendChild(sec('Startansicht', 'Was beim Öffnen von Modstack angezeigt wird.',
+      optRow(S.startView || 'home', [['home', 'Start'], ['inst', 'Instanzen'], ['packs', 'Modpacks']], (k) => setS({ startView: k }))));
+  },
+  updates(c) {
+    const info = appUpdateInfo;
+    const controls = btns([
+      ['Nach App-Updates suchen', () => checkAppUpdate(true)],
+      ...(info?.version ? [[info.prepared ? 'Jetzt neu starten' : 'Update installieren', installAppUpdate, 'primary']] : []),
+    ]);
+    controls.firstElementChild.id = 'appUpdateCheck';
+    c.appendChild(sec('Modstack', info?.version
+      ? info.prepared ? `Version ${info.version} ist bereit.${S.autoAppUpdate !== false ? ' Sie wird beim Beenden installiert.' : ''}`
+        : `Version ${info.version} verfügbar · ${Math.ceil(info.bytes / 1000000)} MB`
+      : info?.supported === false ? 'App-Updates sind im portablen Windows-Build verfügbar.'
+        : `Installierte Version ${info?.current || window.__ver || '–'}`, controls));
+    c.appendChild(toggles([['Modstack automatisch aktualisieren', 'Updates werden beim Start gesucht und beim Start oder Beenden installiert.', S.autoAppUpdate !== false, (v) => setS({ autoAppUpdate: v }).then(() => { if (v) checkAppUpdate(false); })]]));
+    const n = updTotal();
+    const st = document.createElement('div');
+    st.innerHTML = `<div class="kv"><span>Gefundene Updates</span><b>${n}</b></div><div class="kv"><span>Zuletzt geprüft</span><b>${lastCheck ? lastCheck.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'noch nicht'}</b></div>`;
+    const modControls = btns([['Nach Mod-Updates suchen', () => autoCheck(true), 'primary']]);
+    modControls.firstElementChild.id = 'allModUpdateCheck';
+    modControls.style.marginTop = '12px';
+    st.appendChild(modControls);
+    c.appendChild(sec('Mod-Updates', 'Prüft alle Instanzen auf neuere Versionen von Mods, Ressourcenpaketen und Shadern (Modrinth).', st));
+    c.appendChild(sec('Automatisch suchen', '', toggles([
+      ['Im Hintergrund nach Updates suchen', 'Beim Start und danach regelmäßig', S.autoCheck !== false, (v) => setS({ autoCheck: v }).then(scheduleChecks)],
+      ['Windows-Benachrichtigung', 'Meldung, wenn neue Updates gefunden wurden', S.notify !== false, (v) => setS({ notify: v })],
+    ])));
+    c.appendChild(sec('Wie oft', 'Zusätzlich zur Prüfung beim Start.',
+      optRow(String(S.checkEvery ?? 6), [['0', 'Nur beim Start'], ['1', 'Stündlich'], ['6', 'Alle 6 Stunden'], ['24', 'Täglich']], (k) => setS({ checkEvery: +k }).then(scheduleChecks))));
+    syncUpdateSearchButtons();
+    c.appendChild(sec('Installieren', '', toggles([
+      ['Updates automatisch installieren', 'Ohne Nachfrage. Kann Modpacks durcheinanderbringen, darum standardmäßig aus.', !!S.autoUpdate, (v) => setS({ autoUpdate: v })],
+      ['Beta- und Alpha-Versionen erlauben', 'Sonst werden nur stabile Versionen angeboten', !!S.allowBeta, (v) => setS({ allowBeta: v })],
+    ])));
+  },
+  downloads(c) {
+    const g = document.createElement('div');
+    g.appendChild(slider('Gleichzeitig', 1, 12, 1, S.downloads ?? 6, (v) => v + (v === 1 ? ' Datei' : ' Dateien'), null, (v) => saveQuiet({ downloads: v })));
+    c.appendChild(sec('Parallele Downloads', 'Mehr ist schneller, braucht aber mehr Bandbreite. Bei Fehlern niedriger stellen.', g));
+    c.appendChild(sec('Minecraft', '', toggles([
+      ['Minecraft im Hintergrund vorbereiten', 'Lädt Spieldateien, Bibliotheken und Ressourcen beim Erstellen oder Öffnen eines Modpacks vorab.', S.prepareMinecraft !== false, (v) => setS({ prepareMinecraft: v }).then(renderHead)],
+    ])));
+    c.appendChild(sec('Abhängigkeiten', '', toggles([
+      ['Benötigte Mods automatisch mitinstallieren', 'Zum Beispiel Fabric API, wenn ein Mod sie braucht', S.autoDeps !== false, (v) => setS({ autoDeps: v })],
+    ])));
+  },
+  defaults: renderMinecraftDefaults,
+  play(c) {
+    c.appendChild(sec('Beim Spielen', '', toggles([
+      ['Modstack minimieren', 'Nach dem Klick auf Spielen', !!S.minimizeOnPlay, (v) => setS({ minimizeOnPlay: v })],
+      ['Spielzeit messen', 'Beim Schließen kannst du Modstack bis zum Minecraft-Ende im Windows-Infobereich weiterlaufen lassen.', S.trackPlaytime !== false, (v) => setS({ trackPlaytime: v })],
+      ['Absturzdiagnose', 'Nach dem Spielen nach Crash-Reports und auffälligen Fehlern suchen.', S.crashDiagnostics !== false, (v) => setS({ crashDiagnostics: v }).then(() => { renderHead(); if (view === 'inst' && tab === 'settings') renderSettings(); })],
+      ['Pack-Synchronisierung', 'Gemeinsame Packs mit Freunden und Gruppen verwalten.', S.packSync !== false, (v) => setS({ packSync: v }).then(() => { renderHead(); if (tab === 'settings') renderSettings(); if (v) updatePackSyncStatus(); })],
+      ['Pack-Änderungen automatisch teilen', 'Neue Pack-Versionen erscheinen nach Änderungen direkt im verknüpften Chat.', autoSharePackChanges(), (v) => setS({ packSyncAuto: v }).then(sendPendingSync)],
+      ['Screenshot-Galerie und Chatbilder', 'Screenshots pro Instanz ansehen und mit Freunden teilen.', S.screenshotsEnabled !== false, (v) => setS({ screenshotsEnabled: v }).then(() => {
+        if (view !== 'friends') { renderHead(); render(); }
+      })],
+    ])));
+    c.appendChild(sec('Discord Rich Presence', '', toggles([
+      ['Discord-Aktivität anzeigen', 'Zeigt Modstack in deiner geöffneten Discord-Desktop-App.', S.discordEnabled !== false, (v) => setS({ discordEnabled: v })],
+      ['Namen des laufenden Modpacks anzeigen', 'Zeigt den Pack-Namen als Teil deiner Discord-Aktivität.', S.discordShowPack === true, (v) => setS({ discordShowPack: v })],
+    ])));
+    c.appendChild(sec('So funktioniert Spielen', 'Modstack startet Minecraft über den offiziellen Launcher. Dort wählst du das Profil „[Modstack] Name“ und klickst auf Spielen. Der Mojang-Launcher muss vorher geschlossen sein.'));
+  },
+  data(c) {
+    const saving = toggles([
+      ['Backups vor Änderungen', 'Welten vor Mod-Updates automatisch sichern.', S.backupsEnabled !== false, (v) => setS({ backupsEnabled: v })],
+      ['Tägliches Backup', 'Beim ersten Spielstart der Instanz an diesem Tag.', !!S.backupDaily, (v) => setS({ backupDaily: v })],
+      ['Konfiguration mitsichern', 'Config-Ordner und options.txt zusätzlich zu den Welten sichern.', !!S.backupConfig, (v) => setS({ backupConfig: v })],
+    ]);
+    saving.append(slider('Backups je Instanz', 1, 50, 1, S.backupLimit ?? 10, String, null, (v) => saveQuiet({ backupLimit: v })));
+    c.append(sec('Welt-Backups', 'Manuelle Backups und Wiederherstellung findest du in den Instanz-Einstellungen.', saving));
+    const log = toggles([['Mod-Verlauf speichern', 'Dateien vor einem Update oder Entfernen archivieren.', S.historyEnabled !== false, (v) => setS({ historyEnabled: v })]]);
+    log.append(slider('Versionen je Mod', 1, 30, 1, S.historyLimit ?? 5, String, null, (v) => saveQuiet({ historyLimit: v })));
+    log.append(btns([['Speicher anzeigen', async (button) => { button.textContent = 'Mod-Verlauf · ' + fmtBytes(await call('history:disk')); }], ['Verlauf leeren', async () => {
+      if (!await ask({ title: 'Mod-Verlauf leeren?', text: 'Alle archivierten Mod-Versionen endgültig löschen?', okText: 'Verlauf leeren', danger: true })) return;
+      await call('history:clearAll');
+      toast('Mod-Verlauf geleert');
+    }]]));
+    c.append(sec('Mod-Verlauf', '', log));
+    c.appendChild(sec('Ordner', 'Hier liegen alle Instanzen mit Mods, Welten und Einstellungen.', btns([['Instanzen-Ordner öffnen', () => call('app:openRoot')]])));
+    const du = document.createElement('div');
+    du.appendChild(btns([['Speicherplatz berechnen', async (b) => {
+      b.disabled = true; b.innerHTML = '<span class="spin"></span> Berechne ...';
+      let list = []; try { list = await call('app:diskUsage'); } catch {}
+      const tot = list.reduce((s, x) => s + x.bytes, 0);
+      du.innerHTML = `<div class="kv"><span><b style="color:var(--text)">Gesamt</b></span><b>${fmtBytes(tot)}</b></div>`;
+      for (const x of list) { const r = document.createElement('div'); r.className = 'kv'; r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = x.name; r.lastChild.textContent = fmtBytes(x.bytes); du.appendChild(r); }
+    }]]));
+    c.appendChild(sec('Speicherplatz', 'Wie viel Platz jede Instanz belegt.', du));
+    c.appendChild(sec('Aufräumen', 'Löscht zwischengespeicherte News, Skins und alte Loader-Installer. Deine Instanzen bleiben unberührt.', btns([['Cache leeren', async (b) => { const n = await call('app:clearCache'); news = null; b.textContent = 'Geleert' + (n ? ` (${n} Installer)` : ''); }]])));
+    c.appendChild(sec('Zurücksetzen', 'Setzt alle Einstellungen auf Standard. Instanzen und Mods bleiben erhalten.', btns([['Einstellungen zurücksetzen', async () => {
+      if (!(await ask({ title: 'Einstellungen zurücksetzen', text: 'Alle Einstellungen auf Standard setzen? Instanzen und Mods bleiben erhalten.', okText: 'Zurücksetzen', danger: true }))) return;
+      S = await call('settings:reset'); await call('bg:clear'); applySettings(); call('win:zoomSet', 1); renderSettingsBody(); toast('Einstellungen zurückgesetzt');
+    }, 'danger']])));
+  },
+  about(c) {
+    c.appendChild(sec('Modstack ' + (window.__ver || ''), 'Schlanker Minecraft-Mod-Manager. Persönliches, nicht-kommerzielles Projekt. Mods kommen von Modrinth, CurseForge-Profile können importiert werden.',
+      btns([['Quellcode auf GitHub', () => call('app:openUrl', 'https://github.com/Michi3445/modstack')], ['Modrinth', () => call('app:openUrl', 'https://modrinth.com')]])));
+    const k = document.createElement('div');
+    for (const [a, b] of [['Strg+N', 'Neue Instanz'], ['Strg+I', 'CurseForge-Profil importieren'], ['Strg+M', 'Modpacks'], ['Strg+H', 'Start'], ['Strg+L', 'Instanzen'], ['Strg+,', 'Einstellungen'], ['Strg+U', 'Updates prüfen'], ['Strg+Enter', 'Spielen'], ['F2', 'Umbenennen'], ['Entf', 'Löschen'], ['Strg+1 bis 4', 'Tabs wechseln'], ['F11', 'Vollbild']]) {
+      const r = document.createElement('div'); r.className = 'kv'; r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = b; r.lastChild.textContent = a; k.appendChild(r);
+    }
+    c.appendChild(sec('Tastenkürzel', '', k));
+    c.appendChild(sec('Verwendete Bibliotheken', 'Electron (MIT), skinview3d (MIT), three.js (MIT). Minecraft ist eine Marke von Mojang/Microsoft; Modstack ist nicht offiziell.'));
+  },
+};
+
+function renderSettingsBody(resetScroll = false) {
+  if (!$('#snav').children.length) return;
+  const q = setQuery.trim().toLowerCase();
+  for (const button of document.querySelectorAll('#snav button[data-k]')) {
+    if (!q && button.dataset.k === setSec) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  const nu = $('#snavUpd'); if (nu) nu.textContent = updTotal() ? updTotal() : '';
+  const c = $('#scont'); const keep = resetScroll ? 0 : c.scrollTop; c.replaceChildren();
+  function heading(group, label) {
+    const header = document.createElement('header'); header.className = 'set-heading';
+    const category = document.createElement('p'); category.textContent = group;
+    const title = document.createElement('h2'); title.textContent = label;
+    header.append(category, title);
+    return header;
+  }
+  if (!q) {
+    const [, label, group] = SECS.find(([key]) => key === setSec);
+    c.append(heading(group, label));
+    if (setSec === 'keybinds') renderKeybinds(c);
+    else SET_BUILD[setSec](c);
+    c.scrollTop = keep;
+    return;
+  }
+  let hits = 0;
+  for (const [key, label, group] of SECS) {
+    const box = document.createElement('div');
+    if (key === 'keybinds') box.append(sec(label, 'Minecraft-Tastatur, Maus und Keybinds pro Instanz', btns([['Tasten bearbeiten', () => selectSetting(key)]])));
+    else SET_BUILD[key](box, true);
+    const secs = [...box.children].filter((s) => s.classList.contains('sec'));
+    let any = false;
+    const sectionMatch = label.toLowerCase().includes(q) || group.toLowerCase() === q;
+    for (const s of secs) { const m = sectionMatch || s.textContent.toLowerCase().includes(q); s.classList.toggle('hide', !m); any = any || m; }
+    if (!any) continue;
+    hits++;
+    c.append(heading(group, label), box);
+  }
+  if (!hits) c.innerHTML = '<div class="empty">Keine Einstellung gefunden.</div>';
+  c.scrollTop = keep;
+}

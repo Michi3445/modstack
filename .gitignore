@@ -4,3 +4,4 @@ out/
 *.log
 .env
 
+zz-test-wrap.js

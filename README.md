@@ -35,8 +35,25 @@ A lightweight Minecraft mod manager for Windows, built with Electron.
 
 ```
 npm install
-npx @electron/packager . Modstack --platform=win32 --arch=x64 --asar --icon=assets/modstack.ico --ignore='\.log$'
+npx @electron/packager . Modstack --platform=win32 --arch=x64 --asar --icon=assets/modstack.ico --ignore='\.log$' --ignore='^/test'
 ```
+
+## Tests
+
+```
+npm test
+```
+
+The tests check the search helpers, screenshot validation, Minecraft option defaults,
+that every file `index.html` loads exists and parses, and that the patch notes match the version.
+
+## Code layout
+
+- `main.js` and the other root `*.js` files run in the Electron main process.
+- `index.html` is only the page skeleton. Styles live in `ui/app.css`.
+- `ui/*.js` holds the main interface, split by area (core, instances, search, share-icons,
+  instance-settings, home, settings, actions). They are classic scripts that share globals and
+  load in that order after the feature scripts such as `friends-ui.js` and `library-ui.js`.
 
 Personal, non-commercial project.
 

@@ -1,0 +1,306 @@
+// ---------- Aktionen ----------
+// ---------- Updates ----------
+let upd = {}, lastNotified = -1, checkTimer = null, lastCheck = null;
+let modUpdateChecking = false, checkingInstance;
+const updOf = (id) => upd[id] || [];
+const updTotal = () => Object.values(upd).reduce((s, a) => s + a.length, 0);
+
+function syncUpdateSearchButtons() {
+  for (const [button, searching, blocked] of [
+    [$('#appUpdateCheck'), appUpdateChecking],
+    [$('#allModUpdateCheck'), modUpdateChecking],
+    [$('#chk'), Boolean(cur && checkingInstance === cur.id), !!busy],
+  ]) {
+    if (!button) continue;
+    button.classList.add('update-search');
+    button.disabled = searching || Boolean(blocked);
+    button.setAttribute('aria-busy', String(searching));
+  }
+}
+function refreshUpdBadges() {
+  const n = updTotal();
+  const ri = document.querySelector('.ri[data-v="inst"]');
+  let bd = ri.querySelector('.rbadge');
+  if (n && S.showBadges !== false) { if (!bd) { bd = document.createElement('i'); bd.className = 'rbadge'; ri.appendChild(bd); } bd.textContent = n > 99 ? '99+' : n; }
+  else if (bd) bd.remove();
+  renderList(); renderHead();
+  if (view === 'inst' && cur && tab === 'mods') renderMods();
+  if (view === 'home') { const hu = $('#hUpd'); if (hu) fillHomeUpd(hu); }
+}
+async function autoCheck(manual) {
+  if (modUpdateChecking || (busy && !manual)) return;
+  modUpdateChecking = true;
+  syncUpdateSearchButtons();
+  try { await runModUpdateCheck(manual); }
+  finally {
+    modUpdateChecking = false;
+    if ($('#setDlg').open && setSec === 'updates') renderSettingsBody();
+  }
+}
+
+async function runModUpdateCheck(manual) {
+  try { upd = await call('mr:checkAll', undefined, !manual); } catch { return; }
+  lastCheck = new Date();
+  const n = updTotal();
+  refreshUpdBadges();
+  if (S.autoUpdate && n && !manual) {
+    for (const [id, list] of Object.entries(upd)) {
+      if (!list.length) continue;
+      try { await work('Aktualisiere automatisch ...', () => call('mr:updateAll', id)); } catch {}
+    }
+    toast(n + ' Update(s) automatisch installiert');
+    upd = await call('mr:checkAll', undefined, true).catch(() => ({})); await load(); refreshUpdBadges();
+    return;
+  }
+  if (n && n !== lastNotified) {
+    lastNotified = n;
+    const ni = Object.keys(upd).filter((k) => upd[k].length).length;
+    toast(`${n} Update${n > 1 ? 's' : ''} verfügbar in ${ni} Instanz${ni > 1 ? 'en' : ''}`);
+    if (S.notify !== false && document.hidden !== false && window.Notification) { try { new Notification('Modstack', { body: `${n} Mod-Update${n > 1 ? 's' : ''} verfügbar` }); } catch {} }
+  } else if (manual) toast(n ? n + ' Update(s) verfügbar' : 'Alles aktuell');
+}
+
+let appUpdateInfo, appUpdateChecking = false, startupInteracted = false;
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => { startupInteracted = true; }, { once: true, capture: true });
+const startupIdle = () => !startupInteracted && !busy && !document.querySelector('dialog[open]');
+async function checkAppUpdate(manual, startup = false) {
+  if (appUpdateChecking) return;
+  appUpdateChecking = true;
+  syncUpdateSearchButtons();
+  const done = manual ? beginLoading() : undefined;
+  try {
+    const previous = appUpdateInfo?.version;
+    const wasPrepared = appUpdateInfo?.prepared;
+    appUpdateInfo = await api.invoke('appUpdate:check');
+    if (appUpdateInfo.version && !appUpdateInfo.prepared && S.autoAppUpdate !== false) {
+      appUpdateInfo = await api.invoke('appUpdate:prepare');
+    }
+    if (startup && appUpdateInfo.prepared && S.autoAppUpdate !== false && startupIdle()) {
+      const active = await api.invoke('playtime:active').catch(() => null);
+      if (active && !active.length && startupIdle()) {
+        await api.invoke('appUpdate:install');
+        return;
+      }
+    }
+    if (appUpdateInfo.prepared && (manual || !wasPrepared)) {
+      toast('Modstack ' + appUpdateInfo.version + ' wird beim Beenden installiert.');
+    } else if (appUpdateInfo.version && (manual || appUpdateInfo.version !== previous)) {
+      toast('Modstack ' + appUpdateInfo.version + ' ist verfügbar. Öffne Optionen → Updates.');
+    } else if (manual) {
+      toast(appUpdateInfo.supported ? 'Modstack ist aktuell.' : 'App-Updates sind im portablen Windows-Build verfügbar.');
+    }
+  } catch (err) {
+    if (manual) toast(errText(err), true);
+  } finally {
+    done?.();
+    appUpdateChecking = false;
+    if ($('#setDlg').open && setSec === 'updates') renderSettingsBody();
+  }
+}
+
+async function installAppUpdate() {
+  if (!appUpdateInfo?.version || busy) return;
+  const confirmed = await ask({
+    title: 'Modstack aktualisieren?',
+    text: appUpdateInfo.prepared ? `Modstack startet mit Version ${appUpdateInfo.version} neu.` : `Version ${appUpdateInfo.version} wird heruntergeladen. Danach startet Modstack neu.`,
+    okText: appUpdateInfo.prepared ? 'Neu starten' : 'Herunterladen und neu starten',
+  });
+  if (!confirmed || busy) return;
+  try { await work('Lade App-Update …', () => call('appUpdate:install')); }
+  catch {}
+}
+function scheduleChecks() {
+  if (checkTimer) clearInterval(checkTimer);
+  const h = S.checkEvery ?? 6;
+  if (S.autoCheck !== false && h > 0) checkTimer = setInterval(() => autoCheck(false), h * 3600000);
+}
+function fillHomeUpd(el) {
+  const n = updTotal();
+  if (!n) { el.innerHTML = ''; return; }
+  const ids = Object.keys(upd).filter((k) => upd[k].length);
+  el.innerHTML = `<div class="homeupd"><span class="hu-dot"></span><b>${n} Update${n > 1 ? 's' : ''} verfügbar</b><span>in ${ids.map((id) => (insts.find((i) => i.id === id) || { name: id }).name).slice(0, 2).join(', ')}${ids.length > 2 ? ' …' : ''}</span><button class="ghost sm" id="huGo">Anzeigen</button></div>`;
+  $('#huGo').onclick = () => { const i = insts.find((x) => x.id === ids[0]); if (i) { kindFilter = 'upd'; tab = 'mods'; select(i); } };
+}
+
+async function checkUpdates() {
+  if (!cur || busy) return;
+  const id = cur.id;
+  let res;
+  checkingInstance = id;
+  syncUpdateSearchButtons();
+  try { res = await work('Prüfe Updates ...', () => call('mr:checkUpdates', id)); }
+  catch { return; }
+  finally { checkingInstance = undefined; syncUpdateSearchButtons(); }
+  upd[id] = res;
+  setBar(res.length + ' Update(s) verfügbar'); toast(res.length ? res.length + ' Update(s) verfügbar' : 'Alles aktuell');
+  refreshUpdBadges();
+}
+async function updateAll() {
+  if (!cur || busy) return;
+  try { await work('Aktualisiere ...', async () => { cur = await call('mr:updateAll', cur.id); }); upd[cur.id] = []; await load(); refreshUpdBadges(); toast('Aktualisiert'); } catch {}
+}
+async function checkConflicts() {
+  if (!cur || busy) return;
+  let res;
+  try { res = await work('Prüfe Konflikte ...', () => call('mr:checkConflicts', cur.id)); } catch { return; }
+  setBar('Bereit');
+  if (!res.length) { toast('Keine bekannten Konflikte gefunden'); return; }
+  ask({ title: res.length + ' Hinweis(e) gefunden', text: res.join('\n'), okText: 'OK' });
+}
+async function duplicateInst(i) {
+  if (!i || busy) return;
+  try { const c = await work('Kopiere Instanz ...', () => call('instances:duplicate', i.id)); setBar('Bereit'); await load(c.id); toast('Kopie „' + c.name + '“ erstellt'); } catch {}
+}
+async function play(i) {
+  if (!i || busy) return;
+  const b = $('#playBtn'); b.innerHTML = '<span class="spin"></span> Bereite vor ...';
+  try { await work('Bereite ' + i.name + ' vor ...', () => call('play', i.id)); S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); toast('Launcher gestartet. Profil „[Modstack] ' + i.name + '“ wählen.'); }
+  catch {} finally { b.textContent = '▶ Spielen'; b.disabled = false; }
+}
+async function renameInst(i) {
+  const n = await ask({ title: 'Instanz umbenennen', input: i.name, okText: 'Umbenennen' });
+  if (!n || !n.trim() || n.trim() === i.name) return;
+  await call('instances:rename', { id: i.id, name: n }); await load(i.id);
+}
+async function deleteInst(i) {
+  if (!(await ask({ title: 'Instanz löschen', text: `„${i.name}“ mit allen Mods, Welten und Einstellungen endgültig löschen?`, okText: 'Löschen', danger: true }))) return;
+  await call('instances:delete', i.id); if (cur && cur.id === i.id) cur = null; await load(); toast('Instanz gelöscht');
+}
+function about() {
+  call('app:version').then((v) => ask({ title: 'Über Modstack', text: `Version ${v}. Minecraft-Mods von Modrinth installieren, CurseForge-Profile importieren und über den offiziellen Launcher spielen.`, okText: 'Schließen' }));
+}
+window.addEventListener('focus', () => { if (view === 'inst' && cur) checkInstanceCrash(cur); });
+window.addEventListener('focus', () => { if (view === 'inst' && cur) refreshFolderMods(cur); });
+setInterval(() => { if (view === 'inst' && tab === 'mods' && !document.hidden) refreshFolderMods(cur); }, 6000);
+
+// ---------- Neue Instanz ----------
+const recommendedMinecraftVersions = {
+  fabric: ['1.21.1', '1.21.11', '1.20.1', '26.3'],
+  forge: ['1.20.1', '1.19.2', '1.21.1', '26.3'],
+  neoforge: ['1.21.1', '1.21.11', '26.3'],
+  quilt: ['1.20.1', '1.21.1', '1.21.11', '26.3'],
+};
+const newMinecraftSelect = $('#nMc');
+let pickedMinecraftVersion = false;
+newMinecraftSelect.onchange = () => { pickedMinecraftVersion = true; };
+
+async function newInstance() {
+  if (document.querySelector('dialog[open]')) return;
+  if (!allVersions) {
+    try { allVersions = await work('Lade Versionen ...', () => call('mc:versions')); setBar('Bereit'); } catch { return; }
+  }
+  pickedMinecraftVersion = false;
+  fillVersions(); $('#dlg').showModal(); $('#nName').focus();
+}
+function versionGroups(vs) {
+  const g = new Map();
+  for (const v of vs) { const p = v.split('.'); const k = p[0] === '1' ? '1.' + p[1] : p[0] + '.x'; if (!g.has(k)) g.set(k, []); g.get(k).push(v); }
+  return [...g].map(([k, l]) => `<optgroup label="Minecraft ${k}">${l.map((v) => `<option>${v}</option>`).join('')}</optgroup>`).join('');
+}
+function fillVersions() {
+  const loader = $('#nLoader .on').dataset.v;
+  const previous = newMinecraftSelect.value;
+  const available = new Set(allVersions);
+  const pinned = recommendedMinecraftVersions[loader].filter((version) => available.has(version));
+  newMinecraftSelect.__fs?.close();
+  newMinecraftSelect.innerHTML = versionGroups(allVersions.filter((version) => !pinned.includes(version)));
+  if (pinned.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Empfohlen für ' + LNAME[loader];
+    group.dataset.pinned = '';
+    group.append(...pinned.map((version) => new Option(version, version)));
+    newMinecraftSelect.prepend(group);
+  }
+  newMinecraftSelect.value = pickedMinecraftVersion && available.has(previous) ? previous : (pinned[0] || allVersions[0] || '');
+  fancySelect(newMinecraftSelect);
+}
+document.querySelectorAll('#nLoader div').forEach((d) => d.onclick = () => {
+  if (d.classList.contains('on')) return;
+  document.querySelectorAll('#nLoader div').forEach((x) => x.classList.toggle('on', x === d));
+  fillVersions();
+});
+$('#nCancel').onclick = () => $('#dlg').close();
+$('#nName').onkeydown = (e) => { if (e.key === 'Enter') $('#nOk').click(); };
+$('#nOk').onclick = async () => {
+  const name = $('#nName').value.trim();
+  if (!name) { $('#nName').focus(); return; }
+  const loader = $('#nLoader .on').dataset.v;
+  const inst = await call('instances:create', { name, mc: $('#nMc').value, loader });
+  $('#dlg').close(); $('#nName').value = '';
+  tab = 'search-mod'; await load(inst.id); toast('Instanz „' + name + '“ erstellt');
+};
+$('#newBtn').onclick = newInstance;
+
+// ---------- CurseForge ----------
+function openCf() { if (busy || document.querySelector('dialog[open]')) return; $('#cfDlg').showModal(); $('#cfCode').focus(); }
+$('#cfBtn').onclick = () => openCf();
+$('#cfCancel').onclick = () => $('#cfDlg').close();
+async function cfRun(ch, data) {
+  $('#cfDlg').close();
+  const b = $('#cfBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Importiere ...';
+  try {
+    const inst = await work('Importiere Profil ...', () => call(ch, data));
+    if (inst) { tab = 'mods'; await load(inst.id); toast('„' + inst.name + '“ importiert'); }
+  } catch {} finally { b.disabled = false; b.textContent = 'Importieren (Code oder Datei)'; }
+}
+$('#cfOk').onclick = () => { const c = $('#cfCode').value.trim().replace(/\s+/g, ''); if (!c) { $('#cfCode').focus(); return; } $('#cfCode').value = ''; cfRun(/^MS1-/i.test(c) ? 'share:importCode' : 'cf:importCode', c.replace(/^ms1-/i, 'MS1-')); };
+$('#cfCode').onkeydown = (e) => { if (e.key === 'Enter') $('#cfOk').click(); };
+$('#cfZip').onclick = () => cfRun('cf:importZip');
+
+$('#folderBtn').onclick = () => call('instances:openFolder', cur.id);
+$('#shareBtn').onclick = () => openShare(cur);
+$('#playBtn').onclick = () => play(cur);
+document.addEventListener('contextmenu', (e) => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
+// Drag & Drop überall im Fenster: Mod-Dateien in die offene Instanz, Modpacks als neue Instanz
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+const dropBlocked = () => !!document.querySelector('dialog[open]');
+let dragDepth = 0;
+function setFileDrag(on) {
+  document.body.dataset.drop = cur && view === 'inst' ? 'Loslassen: zu „' + cur.name + '“ hinzufügen oder Modpack importieren' : 'Loslassen: Modpack importieren';
+  document.body.classList.toggle('file-drag', on);
+  $('#drop')?.classList.toggle('over', on);
+}
+document.addEventListener('dragenter', (e) => { if (hasFiles(e) && !dropBlocked() && ++dragDepth === 1) setFileDrag(true); });
+document.addEventListener('dragleave', () => { if (dragDepth && --dragDepth === 0) setFileDrag(false); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0; setFileDrag(false);
+  if (hasFiles(e) && !dropBlocked()) dropFiles(e.dataTransfer.files);
+});
+async function dropFiles(fileList) {
+  const paths = [...fileList].map((f) => api.pathForFile(f)).filter(Boolean);
+  if (!paths.length) return;
+  let items;
+  try { items = await call('files:classify', paths, true); } catch { return; }
+  const packs = items.filter((i) => i.kind === 'pack'), files = items.filter((i) => i.kind === 'file');
+  if (!packs.length && !files.length) { toast('Nur .jar-, .zip- und .mrpack-Dateien werden unterstützt', true); return; }
+  if (files.length && (!cur || view !== 'inst')) toast('Öffne zuerst eine Instanz, um Mods hinzuzufügen', true);
+  else if (files.length) {
+    try {
+      let res;
+      await work('Füge Dateien hinzu ...', async () => { res = await call('mods:addFiles', { id: cur.id, paths: files.map((i) => i.path) }); cur = res.inst; });
+      await load();
+      if (res.warnings.length) toast('Achtung: ' + res.warnings.join(' · '), true);
+      else toast(res.count + ' Datei(en) hinzugefügt');
+    } catch {}
+  }
+  for (const p of packs) await cfRun('files:importPack', p.path);
+}
+
+(async () => {
+  try { S = await call('settings:get', undefined, true); } catch { S = {}; }
+  applySettings();
+  await showPatchNotes(true);
+  checkAppUpdate(false, true);
+  call('app:version', undefined, true).then((v) => { window.__ver = v; }).catch(() => {});
+  try { account = await call('mc:account', undefined, true); } catch { account = null; }
+  markView(S.startView || 'home');
+  if (S.uiScale) call('win:zoomSet', S.uiScale, true).catch(() => {});
+  await load();
+  startFriendNotifications();
+  api.invoke('appUpdate:ready').then((error) => { if (error) toast('App-Update fehlgeschlagen. ' + error, true); }).catch(() => {});
+  setInterval(() => checkAppUpdate(false), 2 * 3600000);
+  if (S.autoCheck !== false) autoCheck(false);
+  scheduleChecks();
+})();

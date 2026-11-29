@@ -1,13 +1,13 @@
 {
-  "version": "1.27.1",
+  "version": "1.27.2",
   "changes": [
     {
-      "title": "Freunde auf der Startseite",
-      "text": "Bis zu sechs Freunde stehen neben deinem Skin. Online-Freunde drehen sich zueinander und unterhalten sich mit Gesten wie Zeigen, Lachen, Winken oder Schulterzucken. Offline-Freunde dösen ausgegraut daneben. Wer ein Modpack spielt, hat den Namen unter der Figur."
+      "title": "Mit Freund mitspielen",
+      "text": "Klick auf einen Freund, der gerade ein Modpack spielt. Hast du das Pack schon, startet es mit einem Klick. Hat er es dir im Chat geschickt, wird es installiert und direkt gestartet. Sonst kannst du es mit einem Klick bei ihm anfragen."
     },
     {
-      "title": "Online-Status standardmäßig an",
-      "text": "Bestätigte Freunde sehen jetzt standardmäßig, wann du online bist und welches Modpack du spielst. Beides kannst du unter Freunde → Profil abschalten."
+      "title": "Aufgeräumter Unterbau",
+      "text": "Die Oberfläche ist intern in kleinere Teile aufgeteilt und wird automatisch geprüft. Für dich ändert sich nichts, künftige Updates werden dadurch zuverlässiger."
     }
   ]
 }
