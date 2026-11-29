@@ -1,9 +1,17 @@
 {
-  "version": "1.29.1",
+  "version": "1.30.0",
   "changes": [
     {
+      "title": "Lichtband-Hintergrund",
+      "text": "Neuer Hintergrund-Effekt „Lichtband“: weiche, fließende Seidenbänder aus Licht über einem Farbverlauf, dazu langsam aufsteigende Lichtpunkte."
+    },
+    {
+      "title": "Neue und schönere Themen",
+      "text": "Ozean nutzt jetzt das Lichtband. Neu dazu: „Abendrot“ (Orange und Pink) und „Polarlicht“ (Grün und Violett). Die Themenkarten zeigen eine kleine Vorschau des Bands."
+    },
+    {
       "title": "Ozean als Start-Thema",
-      "text": "Wer Modstack zum ersten Mal startet, bekommt jetzt das Thema Ozean. „Design auf Standard zurücksetzen“ stellt ebenfalls auf Ozean. Bestehende Einstellungen bleiben unverändert."
+      "text": "Wer Modstack zum ersten Mal startet, bekommt Ozean. „Design auf Standard zurücksetzen“ stellt ebenfalls auf Ozean. Bestehende Einstellungen bleiben unverändert."
     }
   ]
 }

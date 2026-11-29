@@ -10,7 +10,7 @@ const BASES = {
   schwarz: ['Schwarz', { bg0: '#000000', bg1: '#060708', bg2: '#0d0f12', bg3: '#16191e', bg4: '#21252c', line: '#1b1e24' }],
 };
 const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Arial, sans-serif'], rund: ['Rund', '"Trebuchet MS", "Segoe UI", sans-serif'], mono: ['Mono', '"Cascadia Code", Consolas, monospace'] };
-const FX = { aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
+const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
 
 // Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
 function snowfall(cv, opt = {}) {
@@ -87,7 +87,9 @@ const THEMES = {
   synthwave: ['Synthwave', { accent: 'sunset', base: 'lila', fx: 'grid', roomStyle: 'synth', room: true, xmas: false }],
   frost: ['Frost', { accent: 'frost', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: false }],
   nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'synth', room: true, xmas: false }],
-  ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'waves', roomStyle: 'none', room: true, xmas: false }],
+  ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
+  abendrot: ['Abendrot', { accent: 'sunset', base: 'lila', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
+  polarlicht: ['Polarlicht', { accent: 'aurora', base: 'schwarz', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
   wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'none', room: true, xmas: false }],
   liquid: ['Liquid Glass', { accent: 'ozean', base: 'mitternacht', fx: 'aurora', roomStyle: 'none', room: true, xmas: false, glass: true, glassStyle: 'liquid' }],
 };
@@ -131,6 +133,76 @@ function starfield(cv) {
   return () => { cancelAnimationFrame(raf); ro.disconnect(); };
 }
 
+// Lichtband: weiche, fließende Seidenbänder aus vielen feinen Wellenlinien über einem Farbverlauf
+function ribbons(cv) {
+  const ctx = cv.getContext('2d');
+  let w = 0, h = 0, raf = 0, lastDraw = 0;
+  const cs = getComputedStyle(document.documentElement);
+  const read = (k, d) => cs.getPropertyValue(k).trim() || d;
+  const c1 = read('--c1', '#22c3ee'), c2 = read('--c2', '#7b5cff'), bg0 = read('--bg0', '#0a0f1e'), bg2 = read('--bg2', '#131a30');
+  const sparks = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, p: Math.random() * 6.3, v: 0.004 + Math.random() * 0.01 }));
+  // Bänder: Höhe (Anteil), Amplitude, Wellenlänge, Tempo, Linienzahl, Breite, Farbe
+  const bands = [
+    { y: 0.56, a: 0.09, k: 1.6, s: 0.11, n: 34, spread: 0.08, color: '#ffffff', alpha: 0.11 },
+    { y: 0.61, a: 0.07, k: 2.3, s: -0.08, n: 26, spread: 0.065, color: c1, alpha: 0.13 },
+    { y: 0.66, a: 0.11, k: 1.2, s: 0.06, n: 22, spread: 0.1, color: c2, alpha: 0.1 },
+  ];
+  const resize = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const draw = (now) => {
+    raf = S.animations !== false ? requestAnimationFrame(draw) : 0;
+    if (raf && now - lastDraw < 1000 / (document.hasFocus() ? 30 : 10)) return;
+    lastDraw = now;
+    const t = now / 1000;
+    // Grundverlauf: oben dunkel, unten leicht in der Akzentfarbe
+    const sky = ctx.createLinearGradient(0, 0, w * 0.3, h);
+    sky.addColorStop(0, bg0); sky.addColorStop(0.55, bg2); sky.addColorStop(1, c1);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    const veil = ctx.createRadialGradient(w * 0.75, h * 0.2, 0, w * 0.75, h * 0.2, Math.max(w, h) * 0.8);
+    veil.addColorStop(0, 'rgba(255,255,255,0.06)'); veil.addColorStop(1, 'rgba(0,0,0,0.25)');
+    ctx.fillStyle = veil; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(0, 0, w, h); // etwas abdunkeln, damit Text lesbar bleibt
+    // Seidenbänder
+    ctx.globalCompositeOperation = 'lighter';
+    const step = Math.max(6, w / 140);
+    const curve = (b, f, i, x, u) => h * (b.y + b.a * Math.sin(u * 6.283 * b.k / 2 + t * b.s * 6.283)
+      + b.spread * f * Math.sin(u * 3.1 + t * b.s * 2.2 + i * 0.05) + 0.025 * Math.sin(u * 9 + t * 0.4 + i * 0.12));
+    for (const b of bands) {
+      // weicher Lichtschein in der Bandmitte
+      ctx.save(); ctx.globalAlpha = 0.18; ctx.strokeStyle = b.color; ctx.lineWidth = h * 0.035; ctx.shadowColor = b.color; ctx.shadowBlur = 40; ctx.filter = 'blur(14px)';
+      ctx.beginPath();
+      for (let x = -step; x <= w + step; x += step * 2) { const y = curve(b, 0, b.n / 2, x, x / w); if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = b.color; ctx.lineWidth = 1;
+      for (let i = 0; i < b.n; i++) {
+        const f = i / (b.n - 1) - 0.5;              // Position im Band
+        const fade = 1 - Math.abs(f) * 1.6;         // Mitte heller
+        ctx.globalAlpha = Math.max(0, b.alpha * (0.4 + fade));
+        ctx.beginPath();
+        for (let x = -step; x <= w + step; x += step) {
+          const u = x / w;
+          const y = curve(b, f, i, x, u);   // Band dreht sich wie Stoff
+          if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+    // Glitzernde Lichtpunkte, die langsam nach oben treiben
+    for (const sp of sparks) {
+      sp.y -= sp.v / 30; if (sp.y < -0.02) { sp.y = 1.02; sp.x = Math.random(); }
+      ctx.globalAlpha = 0.15 + 0.35 * Math.abs(Math.sin(t * 0.8 + sp.p));
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(sp.x * w, sp.y * h, sp.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  };
+  resize(); const ro = new ResizeObserver(resize); ro.observe(cv);
+  raf = requestAnimationFrame(draw);
+  return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+}
+
 async function renderBg() {
   const bg = $('#bg');
   if (stopStars) { stopStars(); stopStars = null; }
@@ -139,6 +211,7 @@ async function renderBg() {
   bg.style.opacity = Math.max(0.1, (S.fxStrength ?? 100) / 100);
   if (fx === 'aurora') bg.innerHTML = '<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>';
   else if (fx === 'snow') { bg.innerHTML = '<div class="blob b1" style="opacity:.16"></div><div class="blob b2" style="opacity:.12"></div>'; const cv = document.createElement('canvas'); bg.appendChild(cv); snowfall(cv, { density: 7000 }); }
+  else if (fx === 'ribbon') { const cv = document.createElement('canvas'); cv.style.cssText = 'width:100%;height:100%'; bg.appendChild(cv); stopStars = ribbons(cv); }
   else if (fx === 'waves') bg.innerHTML = '<div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div>';
   else if (fx === 'stars') { const cv = document.createElement('canvas'); bg.appendChild(cv); stopStars = starfield(cv); bg.insertAdjacentHTML('afterbegin', '<div class="blob b1" style="opacity:.18"></div><div class="blob b2" style="opacity:.14"></div>'); }
   else if (fx === 'image') {
@@ -313,7 +386,8 @@ const DESIGN_PARTS = [
     for (const [k, [label, set]] of Object.entries(THEMES)) {
       const a = accentOf(set.accent), b = BASES[set.base][1];
       const d = document.createElement('div'); d.className = 'theme' + (themeActive(k) ? ' on' : '');
-      d.innerHTML = `<div class="pv" style="background:radial-gradient(ellipse at 30% 30%, ${a.c1}55, transparent 60%), radial-gradient(ellipse at 80% 90%, ${a.c2}55, transparent 60%), ${b.bg1}"><span style="position:absolute;left:10px;bottom:9px;width:42px;height:12px;border-radius:6px;background:linear-gradient(135deg, ${a.c1}, ${a.c2})"></span>${set.xmas ? '<span style="position:absolute;right:10px;top:8px;font-size:15px">❄</span>' : ''}</div><b></b>`;
+      const ribbonPv = set.fx === 'ribbon' ? `<svg viewBox="0 0 200 70" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M0 ${44 + i * 1.6} C 50 ${22 + i * 3}, 110 ${66 - i * 2}, 200 ${34 + i * 2.4}" stroke="${i % 3 ? a.c1 : '#fff'}" stroke-opacity="${0.18 + (3 - Math.abs(i - 3)) * 0.08}" fill="none" stroke-width="1"/>`).join('')}</svg>` : '';
+      d.innerHTML = `<div class="pv" style="background:${set.fx === 'ribbon' ? `linear-gradient(160deg, ${b.bg0}, ${b.bg2} 55%, ${a.c1})` : `radial-gradient(ellipse at 30% 30%, ${a.c1}55, transparent 60%), radial-gradient(ellipse at 80% 90%, ${a.c2}55, transparent 60%), ${b.bg1}`}">${ribbonPv}<span style="position:absolute;left:10px;bottom:9px;width:42px;height:12px;border-radius:6px;background:linear-gradient(135deg, ${a.c1}, ${a.c2})"></span>${set.xmas ? '<span style="position:absolute;right:10px;top:8px;font-size:15px">❄</span>' : ''}</div><b></b>`;
       d.querySelector('b').textContent = label;
       d.onclick = () => setS({ glassStyle: 'classic', ...set, bgVer: Date.now() });
       th.appendChild(d);
