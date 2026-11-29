@@ -1,6 +1,26 @@
 {
-  "version": "1.33.0",
+  "version": "1.34.0",
   "changes": [
+    {
+      "title": "Wer ist aktuell?",
+      "text": "Die Pack-Karte zeigt alle Mitglieder: wer die neueste Version hat, wer noch eine alte hat und wer noch nicht beigetreten ist."
+    },
+    {
+      "title": "Verlauf",
+      "text": "Jede Version des gemeinsamen Packs mit Person, Zeit und Änderung, zum Beispiel „V6 · +3 neu, 1 aktualisiert · Lucreft · vor 10 Min.“."
+    },
+    {
+      "title": "Vor dem Spielen prüfen",
+      "text": "Gibt es beim Klick auf Spielen eine neue Pack-Version, fragt Modstack: „Übernehmen und spielen“, „Ohne Update spielen“ oder „Abbrechen“. So habt ihr auf dem Server dieselben Mods."
+    },
+    {
+      "title": "Automatisch aktuell",
+      "text": "Neue Versionen der anderen werden von selbst übernommen, mit Sicherung vorher (abschaltbar in der Pack-Karte). Modstack schaut alle 2 Minuten nach Änderungen."
+    },
+    {
+      "title": "Zum Chat",
+      "text": "Ein Knopf in der Pack-Karte öffnet direkt den Chat der Gruppe. Im Tab „Geteilt“ erscheinen gemeinsame Packs jetzt auch in Gruppen, jeweils nur einmal."
+    },
     {
       "title": "Kein endloses Laden mehr",
       "text": "Hängt eine Verbindung, bricht Modstack nach kurzer Zeit mit einer klaren Meldung ab, statt ewig zu laden. Beitreten und Übernehmen von gemeinsamen Packs blockieren nicht mehr den Chat und die Freundesliste."

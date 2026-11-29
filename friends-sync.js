@@ -55,7 +55,8 @@ function releaseNote(before, after) {
   const minus = Object.keys(before.entries).filter((id) => !after.entries[id]).length;
   const update = Object.keys(after.entries).filter((id) => before.entries[id] &&
     (after.entries[id].versionId !== before.entries[id].versionId || after.entries[id].optional !== before.entries[id].optional)).length;
-  return `Pack aktualisiert: +${plus} Dateien, ${update} geändert, −${minus} Dateien`;
+  const parts = [plus && `+${plus} neu`, update && `${update} aktualisiert`, minus && `−${minus} entfernt`].filter(Boolean);
+  return parts.length ? 'Geändert: ' + parts.join(', ') : 'Pack-Angaben geändert';
 }
 
 module.exports = function registerSync({ handle, handleFree = handle, enqueue = (fn) => fn(), db, uid, chatId, readLinks, send, groupSend, enabled, local }) {
@@ -106,6 +107,39 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
     if (!ref || ref.account !== account || !PACK_ID.test(ref.packId)) throw new Error('Diese Instanz ist nicht mit deinem Konto verknüpft.');
     return ref;
   }
+  // Namen von Profilen (zwischengespeichert)
+  const names = new Map();
+  const nameOf = (account) => {
+    if (!names.has(account)) names.set(account, db('/profiles/' + account).then((r) => r.value?.name || 'Unbekannt').catch(() => 'Unbekannt'));
+    return names.get(account);
+  };
+  // Welche Pack-Version jemand zuletzt übernommen hat (für „Wer ist aktuell?“)
+  const seen = new Map();
+  async function markSeen(key, revision) {
+    const account = uid();
+    if (!account || seen.get(key) === revision) return;
+    seen.set(key, revision);
+    await db('/syncSeen/' + key + '/' + account, { method: 'PUT', value: { revision, at: STAMP } }).catch(() => { seen.delete(key); });
+  }
+  // Nachrichten eines Chats (bis zu 200, neueste zuerst geladen)
+  async function chatRows(chat) {
+    const location = GROUP_ID.test(chat) ? '/groupChats/' + chat : '/chat/' + chatId(chat);
+    const out = [];
+    let before;
+    for (let page = 0; page < 4; page++) {
+      const query = before ? { orderBy: 'at', limitToLast: 50, endAt: before } : { orderBy: 'at', limitToLast: 50 };
+      const rows = Object.values((await db(location, { query })).value || {});
+      out.push(...rows);
+      if (rows.length < 50) break;
+      before = Math.min(...rows.map((row) => row.at)) - 1;
+    }
+    return out;
+  }
+  async function memberIds(chat) {
+    if (GROUP_ID.test(chat)) return Object.entries((await db('/groupMembers/' + chat)).value || {}).filter(([, state]) => state === 'member').map(([id]) => id);
+    return chat.split('~').filter((id) => UID.test(id));
+  }
+
   function summaryFor(key, pack) {
     return { key, name: pack.name, revision: pack.revision, owner: pack.owner === uid(), manual: pack.manual,
       summary: pack.summary, chat: pack.chat, mc: pack.mc, loader: pack.loader, loaderVersion: pack.loaderVersion, count: Object.keys(pack.entries).length,
@@ -121,6 +155,7 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
     const pack = checkedPack({ ...draft, owner: account, chat, revision: 1, summary: 'Gemeinsames Pack erstellt' });
     await putPack(key, pack);
     local.bind(id, { packId: key, chat, revision: 1, account, role: 'owner', optional: optional || [], managed: Object.keys(pack.entries) }, pack.loaderVersion);
+    markSeen(key, 1);
     await sendCard(key, pack);
     return summaryFor(key, pack);
   });
@@ -139,7 +174,9 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
       if (value.chat !== chat) throw new Error('Diese Karte gehört zu einem anderen Chat.');
       return { account, value };
     });
-    return local.join(key, value, account, optional);
+    const inst = await local.join(key, value, account, optional);
+    markSeen(key, value.revision);
+    return inst;
   });
 
   handle('sync:status', async ({ id, optional } = {}) => {
@@ -154,6 +191,7 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
     const role = value.owner === account ? 'owner' : 'member';
     if (ref.role !== role) local.bind(id, { ...ref, role });
     local.fillIcons(id).catch(() => {});
+    if (ref.revision === value.revision) markSeen(ref.packId, value.revision);
     return { ...summaryFor(ref.packId, value), ...local.diff(id, value, optional ?? ref.optional), current: ref.revision };
   });
 
@@ -187,6 +225,7 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
     local.bind(id, { ...ref, revision: next.revision, role: transfer || !isOwner ? 'member' : 'owner',
       optional: optional ?? ref.optional, managed: Object.keys(next.entries) }, next.loaderVersion);
     await sendCard(ref.packId, next);
+    markSeen(ref.packId, next.revision);
     return summaryFor(ref.packId, next);
   });
 
@@ -198,7 +237,40 @@ module.exports = function registerSync({ handle, handleFree = handle, enqueue = 
       if (value.revision !== revision) throw new Error('Es gibt eine neuere Pack-Version. Prüfe die Änderungen erneut.');
       return { account, ref, value };
     });
-    return local.apply(id, ref.packId, value, account, optional ?? ref.optional);
+    const inst = await local.apply(id, ref.packId, value, account, optional ?? ref.optional);
+    markSeen(ref.packId, value.revision);
+    return inst;
+  });
+
+  // Verlauf: jede geteilte Version mit Datum, Person und Änderung
+  handle('sync:history', async ({ id } = {}) => {
+    const account = auth();
+    const ref = localSync(id, account);
+    const rows = (await chatRows(ref.chat)).filter((row) => row.kind === 'sync' && row.content === ref.packId && Number.isSafeInteger(row.revision));
+    const first = new Map();
+    for (const row of rows.sort((a, b) => a.at - b.at)) if (!first.has(row.revision)) first.set(row.revision, row);
+    const list = [...first.values()].sort((a, b) => b.revision - a.revision).slice(0, 30);
+    return Promise.all(list.map(async (row) => ({
+      revision: row.revision, summary: String(row.summary || '').slice(0, 120), at: row.at,
+      by: row.from === account ? 'Du' : await nameOf(row.from),
+    })));
+  });
+
+  // Wer ist aktuell? Stand jedes Mitglieds
+  handle('sync:members', async ({ id } = {}) => {
+    const account = auth();
+    const ref = localSync(id, account);
+    const { value: pack } = await read(ref.packId);
+    let states = null;
+    try { states = (await db('/syncSeen/' + ref.packId)).value || {}; } catch { /* alte Datenbankregeln: Stand unbekannt */ }
+    const ids = await memberIds(ref.chat);
+    const rows = await Promise.all(ids.map(async (member) => ({
+      name: member === account ? 'Du' : await nameOf(member), self: member === account, owner: member === pack.owner,
+      revision: member === account ? ref.revision : (Number.isSafeInteger(states?.[member]?.revision) ? states[member].revision : null),
+      at: states?.[member]?.at || null,
+    })));
+    return { latest: pack.revision, available: states !== null,
+      members: rows.sort((a, b) => Number(b.self) - Number(a.self) || Number(b.owner) - Number(a.owner) || a.name.localeCompare(b.name, 'de')) };
   });
 
   handle('sync:disconnect', (id) => {

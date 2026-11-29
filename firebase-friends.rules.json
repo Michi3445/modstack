@@ -308,6 +308,24 @@
             ".validate": false
           }
         }
+      },
+      "syncSeen": {
+        "$pack": {
+          ".read": "auth != null && (root.child('modstackFriends').child('groupMembers').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child(auth.uid).val() === 'member' || (root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('state').val() === 'friends' && (root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('sender').val() === auth.uid || root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('recipient').val() === auth.uid)))",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('modstackFriends').child('groupMembers').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child(auth.uid).val() === 'member' || (root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('state').val() === 'friends' && (root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('sender').val() === auth.uid || root.child('modstackFriends').child('links').child(root.child('modstackFriends').child('syncPacks').child($pack).child('chat').val()).child('recipient').val() === auth.uid)))",
+            ".validate": "$pack.matches(/^s-[a-f0-9]{32}$/) && newData.hasChildren(['revision', 'at'])",
+            "revision": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 1000000"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
       }
     }
   }

@@ -1,4 +1,6 @@
-let activeFriendChat, friendShareInstance, messenger;
+let activeFriendChat, friendShareInstance, messenger, pendingFriendChat;
+// Von außen einen bestimmten Chat öffnen (z. B. „Zum Gruppenchat“ beim gemeinsamen Pack)
+function openFriendChatById(id) { pendingFriendChat = id; activeFriendChat = undefined; setView('friends'); }
 let friendsPane = 'chats', friendRequestCount = 0, groupInviteCount = 0;
 let unreadFriendChats = new Set();
 
@@ -421,6 +423,11 @@ function mountMessenger(panel, body, account, notice, button, act) {
       const unread = await api.invoke('friends:unread');
       if (!panel.isConnected) return;
       markUnreadFriendChats(unread);
+      if (pendingFriendChat) {
+        const target = [...groups.filter((row) => row.state === 'member'), ...rows.filter((row) => row.accepted)].find((row) => row.id === pendingFriendChat);
+        pendingFriendChat = undefined;
+        if (target) { friendsPane = target.state === 'member' ? 'groups' : 'chats'; openChat(target); }
+      }
       if (activeFriendChat) {
         const current = activeFriendChat.entry.group
           ? groups.find((row) => row.state === 'member' && row.id === activeFriendChat.entry.id)
@@ -713,7 +720,9 @@ function openFriendChat(entry, stage, back, remove, membersDialog) {
   function drawShared() {
     const scrollTop = sharedView.scrollTop;
     sharedView.replaceChildren();
-    const packs = [...shared.values()].sort((a, b) => b.at - a.at);
+    // Gemeinsame Packs nur einmal zeigen (neueste Version), nicht jede einzelne Änderung
+    const seenSync = new Set();
+    const packs = [...shared.values()].sort((a, b) => b.at - a.at).filter((row) => row.kind !== 'sync' || (!seenSync.has(row.content) && seenSync.add(row.content)));
     if (!packs.length && loadedShared) {
       const hint = document.createElement('p');
       hint.textContent = before ? 'Auf dieser Seite sind keine Modpacks.' : 'Hier wurden noch keine Modpacks geteilt.';

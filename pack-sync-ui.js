@@ -6,6 +6,44 @@ let publishingSync = false;
 function autoSharePackChanges() {
   return S.packSyncAuto !== false;
 }
+function autoApplyPackUpdates() {
+  return S.packSyncAutoApply !== false;
+}
+// Änderungstext lesbar machen (auch alte Form „Pack aktualisiert: +3 Dateien, 1 geändert, −0 Dateien“)
+function niceSummary(text) {
+  const m = /^Pack aktualisiert: \+(\d+) Dateien, (\d+) geändert, −(\d+) Dateien$/.exec(String(text || ''));
+  if (!m) return String(text || '');
+  const parts = [+m[1] && '+' + m[1] + ' neu', +m[2] && m[2] + ' aktualisiert', +m[3] && '−' + m[3] + ' entfernt'].filter(Boolean);
+  return parts.length ? 'Geändert: ' + parts.join(', ') : 'Pack-Angaben geändert';
+}
+// Kurze Zeitangabe: „vor 5 Min.“
+function agoText(at) {
+  const s = Math.max(0, (Date.now() - at) / 1000);
+  if (s < 60) return 'gerade eben';
+  if (s < 3600) return 'vor ' + Math.floor(s / 60) + ' Min.';
+  if (s < 86400) return 'vor ' + Math.floor(s / 3600) + ' Std.';
+  if (s < 86400 * 30) return 'vor ' + Math.floor(s / 86400) + (s < 86400 * 2 ? ' Tag' : ' Tagen');
+  return new Date(at).toLocaleDateString('de-DE');
+}
+// Auswahl mit mehreren Knöpfen (ask() kann nur Ja/Nein)
+function chooseDialog({ title, text, choices }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog'); dialog.className = 'sync-dialog';
+    const head = document.createElement('div'); head.className = 'dh'; head.textContent = title;
+    const body = document.createElement('div'); body.className = 'db';
+    const p = document.createElement('p'); p.className = 'sync-intro'; p.style.whiteSpace = 'pre-line'; p.textContent = text; body.append(p);
+    const actions = document.createElement('div'); actions.className = 'df';
+    let result = null;
+    for (const choice of choices) {
+      const b = document.createElement('button'); b.className = choice.cls || 'ghost'; b.textContent = choice.label;
+      b.onclick = () => { result = choice.value; dialog.close(); };
+      actions.append(b);
+    }
+    dialog.append(head, body, actions);
+    dialog.onclose = () => { dialog.remove(); resolve(result); };
+    document.body.append(dialog); dialog.showModal();
+  });
+}
 
 function syncButton(label, action, primary = false) {
   const button = document.createElement('button');
@@ -141,7 +179,7 @@ function packDiffDialog(data, { title, okText, danger, behind = true }) {
     const dialog = document.createElement('dialog'); dialog.className = 'sync-dialog wide';
     const head = document.createElement('div'); head.className = 'dh'; head.textContent = title;
     const body = document.createElement('div'); body.className = 'db';
-    if (data.summary && behind) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Letzte Änderung: ' + data.summary; body.append(p); }
+    if (data.summary && behind) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Letzte Änderung: ' + niceSummary(data.summary); body.append(p); }
     const list = diffList(data, behind);
     body.append(list.children.length ? list : Object.assign(document.createElement('p'), { textContent: 'Die Mod-Versionen stimmen überein.' }));
     const actions = document.createElement('div'); actions.className = 'df';
@@ -194,6 +232,7 @@ async function updatePackSyncStatus() {
     if (detached) await load();
     else { renderList(); drawPackSyncBanner(); if (view === 'inst' && tab === 'mods') drawMods(); }
   } finally { syncingStatus = false; }
+  runPackAutoApply().catch(() => {});
 }
 
 function bannerButton(label, action, primary) {
@@ -214,7 +253,7 @@ function drawPackSyncBanner() {
   if (state.kind === 'behind') {
     title.textContent = 'Neue Pack-Version ' + data.revision + ' von ' + who;
     text.textContent = [data.added.length && '+' + data.added.length + ' neu', data.updated.length && data.updated.length + ' aktualisiert', data.removed.length && '−' + data.removed.length + ' entfernt', data.platform && 'neue Minecraft-/Loader-Version']
-      .filter(Boolean).join(' · ') || data.summary || 'Kleine Änderungen';
+      .filter(Boolean).join(' · ') || niceSummary(data.summary) || 'Kleine Änderungen';
     acts.append(bannerButton('Ansehen', () => checkPackBeforeJoin(instance)), bannerButton('Übernehmen', () => checkPackBeforeJoin(instance, instance.sync.optional, true), true));
   } else if (state.kind === 'mine') {
     title.textContent = 'Deine Änderungen sind noch nicht geteilt';
@@ -242,12 +281,18 @@ function renderPackSync(container, instance) {
     panel.append(row);
     return;
   }
-  panel.innerHTML = '<div class="ps-head"><i class="ps-ico"></i><div><h3></h3><small></small></div><span class="ps-role"></span></div><div class="ps-status"><span class="spin"></span> Prüfe Pack …</div><div class="ps-main"></div><div class="ps-more opts"></div><label class="ps-auto"><input type="checkbox"> Meine Änderungen automatisch teilen</label>';
+  panel.innerHTML = '<div class="ps-head"><i class="ps-ico"></i><div><h3></h3><small></small></div><span class="ps-role"></span></div><div class="ps-status"><span class="spin"></span> Prüfe Pack …</div><div class="ps-main"></div>'
+    + '<div class="ps-cols"><div class="ps-col"><h4>Wer ist aktuell?</h4><div class="ps-members"><span class="spin"></span></div></div><div class="ps-col"><h4>Verlauf</h4><div class="ps-history"><span class="spin"></span></div></div></div>'
+    + '<div class="ps-more opts"></div><label class="ps-auto"><input type="checkbox" data-k="share"> Meine Änderungen automatisch teilen</label><label class="ps-auto"><input type="checkbox" data-k="apply"> Neue Versionen der anderen automatisch übernehmen</label>';
   panel.querySelector('h3').textContent = 'Gemeinsames Pack';
-  const auto = panel.querySelector('.ps-auto input');
+  const auto = panel.querySelector('.ps-auto input[data-k="share"]');
   auto.checked = autoSharePackChanges();
   auto.onchange = async () => { S = await call('settings:set', { packSyncAuto: auto.checked }, true); if (auto.checked) sendPendingSync(); };
+  const autoApply = panel.querySelector('.ps-auto input[data-k="apply"]');
+  autoApply.checked = autoApplyPackUpdates();
+  autoApply.onchange = async () => { S = await call('settings:set', { packSyncAutoApply: autoApply.checked }, true); if (autoApply.checked) updatePackSyncStatus(); };
   const more = panel.querySelector('.ps-more');
+  more.append(syncButton('💬 Zum Chat', async () => openFriendChatById(instance.sync.chat)));
   more.append(syncButton('Im Chat zeigen', async () => {
     const options = instance.mods.filter((m) => m.projectId && m.versionId && !m.disabled).map((m) => ({ id: m.projectId, title: m.title || m.file }));
     const choice = await syncDialog('Pack im Chat teilen', [], options, instance.sync.optional, 'Teilen');
@@ -272,7 +317,7 @@ function renderPackSync(container, instance) {
     status.className = 'ps-status ' + state.kind;
     const steps = { behind: '⬇ Neue Version ' + data.revision + ' ist da (du hast ' + data.current + ')', mine: '⬆ Deine Änderungen sind noch nicht geteilt', same: '✓ Alles aktuell · Version ' + data.revision };
     status.textContent = steps[state.kind];
-    if (data.summary) { const s = document.createElement('small'); s.textContent = 'Letzte Änderung: ' + data.summary; status.append(s); }
+    if (data.summary) { const s = document.createElement('small'); s.textContent = 'Letzte Änderung: ' + niceSummary(data.summary); status.append(s); }
     if (state.kind !== 'same') main.append(diffList(data, state.kind === 'behind'));
     const row = document.createElement('div'); row.className = 'opts';
     if (state.kind === 'behind') {
@@ -291,9 +336,103 @@ function renderPackSync(container, instance) {
       if (choice) await publishSync(instance.id, { transfer: choice.pick });
     }));
     drawPackSyncBanner();
+    drawPackMembers(panel, instance);
+    drawPackHistory(panel, instance);
   }).catch((error) => {
     const status = panel.querySelector('.ps-status'); status.className = 'ps-status err'; status.textContent = errText(error);
+    panel.querySelector('.ps-cols').hidden = true;
   });
+}
+
+async function drawPackMembers(panel, instance) {
+  const box = panel.querySelector('.ps-members');
+  try {
+    const data = await api.invoke('friends:sync:members', { id: instance.id });
+    if (!box.isConnected) return;
+    box.replaceChildren();
+    for (const m of data.members) {
+      const row = document.createElement('div'); row.className = 'ps-mem';
+      const name = document.createElement('span'); name.textContent = m.name + (m.owner ? ' 👑' : '');
+      const state = document.createElement('small');
+      if (m.revision === data.latest) { state.textContent = '✓ aktuell'; state.className = 'ok'; }
+      else if (m.revision) { state.textContent = 'hat Version ' + m.revision + ' von ' + data.latest; state.className = 'warn'; }
+      else { state.textContent = data.available ? 'noch nicht beigetreten' : 'unbekannt'; state.className = 'muted'; }
+      if (m.at && !m.self) state.title = 'Zuletzt übernommen ' + agoText(m.at);
+      row.append(name, state); box.append(row);
+    }
+    if (!data.available) {
+      const hint = document.createElement('small'); hint.className = 'muted';
+      hint.textContent = 'Den Stand der anderen sieht man erst, wenn die neuen Firebase-Regeln veröffentlicht sind.';
+      box.append(hint);
+    }
+  } catch (error) { if (box.isConnected) box.textContent = errText(error); }
+}
+
+async function drawPackHistory(panel, instance) {
+  const box = panel.querySelector('.ps-history');
+  try {
+    const rows = await api.invoke('friends:sync:history', { id: instance.id });
+    if (!box.isConnected) return;
+    box.replaceChildren();
+    if (!rows.length) { box.textContent = 'Noch kein Verlauf im Chat.'; return; }
+    for (const r of rows.slice(0, 8)) {
+      const row = document.createElement('div'); row.className = 'ps-hist';
+      const v = document.createElement('b'); v.textContent = 'V' + r.revision;
+      const text = document.createElement('div');
+      const what = document.createElement('span'); what.textContent = niceSummary(r.summary).replace(/^Geändert: /, '');
+      const meta = document.createElement('small'); meta.textContent = r.by + ' · ' + agoText(r.at);
+      text.append(what, meta);
+      row.append(v, text); box.append(row);
+    }
+  } catch (error) { if (box.isConnected) box.textContent = errText(error); }
+}
+
+// Vor dem Spielen: gibt es eine neuere Pack-Version? Dann erst übernehmen, damit alle dieselben Mods haben.
+async function packReadyToPlay(instance) {
+  if (!instance?.sync || S.packSync === false) return true;
+  let data;
+  try {
+    data = await Promise.race([api.invoke('friends:sync:status', { id: instance.id }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000))]);
+  } catch { return true; }   // offline oder nicht angemeldet: trotzdem spielen lassen
+  if (data.detached || data.revision <= data.current) return true;
+  packSyncState.set(instance.id, data);
+  const changes = [data.added.length && '+' + data.added.length + ' neu', data.updated.length && data.updated.length + ' aktualisiert', data.removed.length && '−' + data.removed.length + ' entfernt'].filter(Boolean).join(', ');
+  const pick = await chooseDialog({
+    title: 'Neue Pack-Version ' + data.revision,
+    text: 'Die anderen haben „' + data.name + '“ geändert' + (changes ? ' (' + changes + ')' : '') + '.\nÜbernimm die Änderungen, damit ihr zusammen spielen könnt.',
+    choices: [{ label: 'Abbrechen', value: null }, { label: 'Ohne Update spielen', value: 'play' }, { label: 'Übernehmen und spielen', value: 'apply', cls: 'primary' }],
+  });
+  if (pick === 'play') return true;
+  if (pick !== 'apply') return false;
+  try {
+    await work('Übernehme Pack-Version ' + data.revision + ' …', () => api.invoke('friends:sync:apply', { id: instance.id, revision: data.revision, optional: instance.sync.optional }));
+    await load(instance.id);
+    toast('Auf Version ' + data.revision + ' gebracht');
+    return true;
+  } catch (error) { toast(errText(error), true); return false; }
+}
+
+// Neue Versionen der anderen automatisch übernehmen (Sicherung wird vorher angelegt)
+const autoApplyTried = new Map();
+const knownRevision = new Map();
+async function runPackAutoApply() {
+  for (const instance of insts.filter((item) => item.sync)) {
+    const data = packSyncState.get(instance.id);
+    if (!data) continue;
+    const before = knownRevision.get(instance.id);
+    knownRevision.set(instance.id, data.revision);
+    if (data.revision <= data.current) continue;
+    if (!autoApplyPackUpdates() || busy || document.querySelector('dialog[open]') || autoApplyTried.get(instance.id) === data.revision) {
+      if (before && data.revision > before) toast('Neue Version von „' + data.name + '“: ' + (niceSummary(data.summary) || 'Version ' + data.revision));
+      continue;
+    }
+    autoApplyTried.set(instance.id, data.revision);
+    try {
+      await work('Übernehme „' + data.name + '“ Version ' + data.revision + ' …', () => api.invoke('friends:sync:apply', { id: instance.id, revision: data.revision, optional: instance.sync.optional }));
+      toast('„' + data.name + '“ automatisch auf Version ' + data.revision + ' gebracht' + (data.summary ? ' · ' + niceSummary(data.summary) : ''));
+      if (!(view === 'inst' && typeof tab === 'string' && tab.startsWith('search-'))) await load(); else await refreshKeepingView();
+    } catch { setBar('Bereit'); setTimeout(() => autoApplyTried.delete(instance.id), 180000); /* z. B. Minecraft läuft gerade: später noch einmal versuchen */ }
+  }
 }
 
 // In der Suche nicht neu zeichnen, sonst springt die Liste nach oben und die Ergebnisse verschwinden
@@ -335,7 +474,7 @@ function renderSharedSyncCard(bubble, row, chat, closeProfile = () => {}) {
   bubble.classList.add('ps-chat');
   const tag = document.createElement('span'); tag.className = 'ps-chat-tag'; tag.textContent = '👥 Gemeinsames Pack';
   const title = document.createElement('strong'); title.textContent = row.title;
-  const summary = document.createElement('small'); summary.textContent = 'Version ' + row.revision + ' · ' + row.summary;
+  const summary = document.createElement('small'); summary.textContent = 'Version ' + row.revision + ' · ' + niceSummary(row.summary);
   const explain = document.createElement('small'); explain.className = 'ps-explain';
   explain.textContent = 'Ihr habt immer dieselben Mods. Änderungen übernimmst du mit einem Klick.';
   bubble.append(tag, title, summary, explain);
@@ -360,4 +499,5 @@ function renderSharedSyncCard(bubble, row, chat, closeProfile = () => {}) {
 api.onPackSyncChanged((id) => { pendingSyncChanges.add(id); sendPendingSync(); });
 api.onFriendChat((event) => { if (event.groupsChanged || event.contactsChanged || event.arrived?.some((item) => item.kind === 'sync')) updatePackSyncStatus(); });
 window.addEventListener('focus', updatePackSyncStatus);
+setInterval(() => { if (!document.hidden) updatePackSyncStatus(); }, 120000);
 setInterval(() => { sendPendingSync(); }, 1000);

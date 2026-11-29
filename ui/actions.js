@@ -153,6 +153,8 @@ async function duplicateInst(i) {
 }
 async function play(i) {
   if (!i || busy) return;
+  if (i.sync && !(await packReadyToPlay(i))) return;
+  i = insts.find((x) => x.id === i.id) || i;
   const b = $('#playBtn'); b.innerHTML = '<span class="spin"></span> Bereite vor ...';
   try { let how; await work('Bereite ' + i.name + ' vor ...', async () => { how = await call('play', i.id); }); S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); toast(how === 'direct' ? 'Minecraft startet …' : 'Launcher gestartet. Profil „[Modstack] ' + i.name + '“ wählen.'); }
   catch {} finally { b.textContent = '▶ Spielen'; b.disabled = false; }

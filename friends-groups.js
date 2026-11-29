@@ -125,7 +125,7 @@ function registerGroups({ handle, db, signedIn, readLinks, buildShareCode, clear
   handle('groups:shared', async ({ id, before } = {}) => {
     const rows = await readChat(id, before);
     const boundary = rows[0]?.at;
-    return { packs: rows.filter((row) => row.kind === 'pack'),
+    return { packs: rows.filter((row) => row.kind === 'pack' || row.kind === 'sync'),
       before: rows.length === HISTORY.limitToLast ? (boundary === before ? boundary - 1 : boundary) : null };
   });
 

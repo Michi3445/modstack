@@ -666,6 +666,7 @@ const SET_BUILD = {
       ['Absturzdiagnose', 'Nach dem Spielen nach Crash-Reports und auffälligen Fehlern suchen.', S.crashDiagnostics !== false, (v) => setS({ crashDiagnostics: v }).then(() => { renderHead(); if (view === 'inst' && tab === 'settings') renderSettings(); })],
       ['Pack-Synchronisierung', 'Gemeinsame Packs mit Freunden und Gruppen verwalten.', S.packSync !== false, (v) => setS({ packSync: v }).then(() => { renderHead(); if (tab === 'settings') renderSettings(); if (v) updatePackSyncStatus(); })],
       ['Pack-Änderungen automatisch teilen', 'Neue Pack-Versionen erscheinen nach Änderungen direkt im verknüpften Chat.', autoSharePackChanges(), (v) => setS({ packSyncAuto: v }).then(sendPendingSync)],
+      ['Neue Versionen automatisch übernehmen', 'Ändert jemand anderes ein gemeinsames Pack, übernimmt Modstack die Änderung von selbst. Vorher wird eine Sicherung angelegt.', autoApplyPackUpdates(), (v) => setS({ packSyncAutoApply: v }).then(() => { if (v) updatePackSyncStatus(); })],
       ['Screenshot-Galerie und Chatbilder', 'Screenshots pro Instanz ansehen und mit Freunden teilen.', S.screenshotsEnabled !== false, (v) => setS({ screenshotsEnabled: v }).then(() => {
         if (view !== 'friends') { renderHead(); render(); }
       })],
