@@ -89,6 +89,18 @@ async function getJson(url, signal) {
   return r.json();
 }
 
+// Kurzer Zwischenspeicher für Modrinth-Abfragen (Suche, Detailseiten): Zurückspringen ist sofort da
+const jsonCache = new Map();
+function cachedJson(url, signal, ttl = 5 * 60000) {
+  const hit = jsonCache.get(url);
+  if (hit && Date.now() - hit.at < ttl) return hit.promise;
+  const promise = getJson(url, signal);
+  jsonCache.set(url, { at: Date.now(), promise });
+  promise.catch(() => { if (jsonCache.get(url)?.promise === promise) jsonCache.delete(url); });
+  if (jsonCache.size > 300) jsonCache.delete(jsonCache.keys().next().value);
+  return promise;
+}
+
 async function download(url, dest, sha1) {
   const r = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!r.ok) throw new Error(`Download fehlgeschlagen (${r.status}): ${url}`);
@@ -235,7 +247,7 @@ ipcMain.handle('mr:search', async ({ query, mc, loader, offset, type, category, 
   if (typeof category === 'string' && /^[a-z0-9-]{1,40}$/.test(category)) facets.push([`categories:${category}`]);
   const q = String(query || '').trim();
   const index = SEARCH_SORTS.has(sort) ? sort : (q ? 'relevance' : 'downloads');
-  const search = async (text, limit) => (await getJson(`${MR}/search?query=${encodeURIComponent(text)}&facets=${encodeURIComponent(JSON.stringify(facets))}&limit=${limit}&offset=${offset || 0}&index=${index}`)).hits;
+  const search = async (text, limit) => (await cachedJson(`${MR}/search?query=${encodeURIComponent(text)}&facets=${encodeURIComponent(JSON.stringify(facets))}&limit=${limit}&offset=${offset || 0}&index=${index}`)).hits;
   let hits = await search(q, 20);
   // Tippfehler: Modrinth findet fast nichts -> mit dem Wortanfang nachsuchen und nach Aehnlichkeit sortieren
   if (!offset && q.length >= 4 && hits.length < 3) {
@@ -274,8 +286,20 @@ function friendPresenceOptions() {
   return { online: settings.friendsOnline !== false, pack: settings.friendsPlaying !== false };
 }
 
-function runningModstackInstances() {
-  if (process.platform !== 'win32') return Promise.resolve([]);
+// Leichte Vorprüfung: läuft überhaupt Java? tasklist ist viel billiger als PowerShell/CIM.
+function javaRunning() {
+  return new Promise((resolve) => execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 4000, maxBuffer: 4 * 1024 * 1024 }, (error, output) => {
+    resolve(error ? true : /^"(javaw?\.exe)"/im.test(output)); // bei Fehlern lieber genau prüfen
+  }));
+}
+
+async function runningModstackInstances() {
+  if (process.platform !== 'win32') return [];
+  if (!(await javaRunning())) return [];
+  return runningModstackJava();
+}
+
+function runningModstackJava() {
   // Inspect Java's arguments locally. Send only the instance folder name back to Node.
   const script = [
     '$root = [IO.Path]::GetFullPath($env:MODSTACK_INSTANCES)',
@@ -447,8 +471,8 @@ ipcMain.handle('mr:project', async ({ id, projectId, kind, file }) => {
   if (kind === 'mod') params.set('loaders', JSON.stringify(loaderList(inst)));
   const signal = AbortSignal.timeout(8000);
   const [project, versions] = await Promise.all([
-    getJson(`${MR}/project/${slug}`, signal),
-    getJson(`${MR}/project/${slug}/version?${params}`, signal).catch(() => null),
+    cachedJson(`${MR}/project/${slug}`, signal),
+    cachedJson(`${MR}/project/${slug}/version?${params}`, signal).catch(() => null),
   ]);
   const media = (url) => typeof url === 'string' && /^https:\/\/cdn\.modrinth\.com\//.test(url) ? url : '';
   return {
@@ -468,9 +492,15 @@ async function latestVersion(inst, projectId, kind) {
   return vs.find((v) => v.version_type === 'release') || vs[0] || null; // stabile bevorzugt
 }
 
-async function installProject(inst, projectId, isDep, kind, warnings) {
+// pending: laufende Installationen dieser Runde, damit eine gemeinsame Abhängigkeit nur einmal geladen wird
+function installProject(inst, projectId, isDep, kind, warnings, pending = new Map()) {
+  if (inst.mods.some((m) => m.projectId === projectId)) return Promise.resolve();
+  if (!pending.has(projectId)) pending.set(projectId, installProjectNow(inst, projectId, isDep, kind, warnings, pending));
+  return pending.get(projectId);
+}
+
+async function installProjectNow(inst, projectId, isDep, kind, warnings, pending) {
   kind = kind || 'mod';
-  if (inst.mods.some((m) => m.projectId === projectId)) return;
   const v = await latestVersion(inst, projectId, kind);
   if (!v) {
     if (isDep) { status(`Abhaengigkeit ${projectId}: keine passende Version, uebersprungen`); return; }
@@ -486,9 +516,9 @@ async function installProject(inst, projectId, isDep, kind, warnings) {
   inst.mods.push({ file: f.filename, projectId, versionId: v.id, title: proj.title, icon: proj.icon_url || undefined, kind, version: v.version_number });
   saveInst(inst);
   if (kind === 'mod' && appSettings().autoDeps !== false) {
-    for (const d of v.dependencies || []) {
-      if (d.dependency_type === 'required' && d.project_id) await installProject(inst, d.project_id, true, 'mod', warnings);
-    }
+    // Abhängigkeiten parallel laden
+    const deps = (v.dependencies || []).filter((d) => d.dependency_type === 'required' && d.project_id);
+    await Promise.all(deps.map((d) => installProject(inst, d.project_id, true, 'mod', warnings, pending)));
   }
 }
 
@@ -620,15 +650,20 @@ ipcMain.handle('mr:updateAll', (id) => instanceWork(id, async () => {
   const inst = readInst(id);
   const ups = await checkInst(inst, true);
   if (ups.length) await backups.beforeUpdate(id);
-  let count = 0;
+  let count = 0, done = 0;
   const failed = [];
-  for (const [index, u] of ups.entries()) {
-    status(`Aktualisiere ${index + 1}/${ups.length} ...`);
-    const m = inst.mods.find((x) => x.projectId === u.projectId);
-    if (!m) continue;
-    try { await applyUpdate(id, m, await getJson(`${MR}/version/${encodeURIComponent(u.versionId)}`)); count++; }
-    catch (error) { failed.push(m.title + ': ' + error.message); }
+  // Versionen in einem Rutsch holen, Dateien parallel laden
+  const versions = new Map();
+  for (let i = 0; i < ups.length; i += 100) {
+    try { for (const v of await getJson(`${MR}/versions?ids=${encodeURIComponent(JSON.stringify(ups.slice(i, i + 100).map((u) => u.versionId)))}`)) versions.set(v.id, v); } catch {}
   }
+  await pool(ups, conc(), async (u) => {
+    const m = inst.mods.find((x) => x.projectId === u.projectId);
+    if (!m) return;
+    try { await applyUpdate(id, m, versions.get(u.versionId) || await getJson(`${MR}/version/${encodeURIComponent(u.versionId)}`)); count++; }
+    catch (error) { failed.push(m.title + ': ' + error.message); }
+    status(`Aktualisiere ${++done}/${ups.length} ...`);
+  });
   status(count + ' Einträge aktualisiert' + (failed.length ? ' · ' + failed.join(' · ') : ''));
   if (count) packChanged(id);
   return readInst(id);

@@ -16,6 +16,19 @@ function mountHomeFriendSkins(layer) {
   refreshHomeFriendSkins();
 }
 
+// Bildrate der 3D-Figuren begrenzen: im Vordergrund flüssig, sonst sparsam.
+// Versteckte Fenster zeichnen ohnehin nicht (requestAnimationFrame pausiert).
+function limitViewerFps(viewer, focusedFps, backgroundFps = 8) {
+  const draw = viewer.draw.bind(viewer);
+  let last = 0;
+  viewer.draw = function () {
+    const now = performance.now();
+    const fps = document.hasFocus() ? focusedFps : backgroundFps;
+    if (now - last >= 1000 / fps - 4) { last = now; draw(); return; }
+    this.animationID = requestAnimationFrame(() => this.draw());
+  };
+}
+
 const HOME_FRIEND_SLOTS = 6;
 // Plätze: gerade = links, ungerade = rechts; 0/1 innen, 2/3 außen, 4/5 ganz außen.
 // Online-Freunde füllen zuerst die Plätze in Gesprächsgruppen (links zwei, rechts zwei, dann außen).
@@ -205,6 +218,7 @@ async function refreshHomeFriendSkins() {
         const canvas = document.createElement('canvas');
         tile.append(canvas, label, pack); layer.append(tile);
         const viewer = new skinview3d.SkinViewer({ canvas, width: 105, height: 162 });
+        limitViewerFps(viewer, 30);
         model.viewer = viewer;
         viewer.fov = 45; viewer.zoom = 0.84;
         viewer.controls.enabled = false;

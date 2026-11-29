@@ -3,8 +3,11 @@ let view = 'home', kindFilter = 'all', S = {};
 const KIND = { mod: 'Mod', resourcepack: 'Ressourcenpaket', shader: 'Shader' };
 const kindOf = (m) => m.kind || 'mod';
 
+let instancesPrefetch = null;
+function prefetchInstances() { instancesPrefetch = call('instances:list', undefined, true).catch(() => null); return instancesPrefetch; }
 async function load(selId) {
-  insts = await call('instances:list');
+  const early = instancesPrefetch; instancesPrefetch = null;
+  insts = (early && await early) || await call('instances:list');
   insts.sort((a, b) => a.name.localeCompare(b.name, 'de'));
   if (selId) { cur = insts.find((i) => i.id === selId) || null; if (cur && view !== 'inst') markView('inst'); }
   else if (cur) cur = insts.find((i) => i.id === cur.id) || null;

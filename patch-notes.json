@@ -1,21 +1,13 @@
 {
-  "version": "1.27.2",
+  "version": "1.27.3",
   "changes": [
     {
-      "title": "Mit Freund mitspielen",
-      "text": "Klick auf einen Freund, der gerade ein Modpack spielt. Hast du das Pack schon, startet es mit einem Klick. Hat er es dir im Chat geschickt, wird es installiert und direkt gestartet. Sonst kannst du es mit einem Klick bei ihm anfragen."
+      "title": "Schneller und sparsamer",
+      "text": "Modstack startet schneller, lädt Mod-Updates und Abhängigkeiten gleichzeitig statt nacheinander und merkt sich Suchen und Mod-Seiten für ein paar Minuten, sodass Zurückspringen sofort geht."
     },
     {
-      "title": "Server-Paket erstellen",
-      "text": "Unter Instanz → Server-Paket erstellen macht Modstack aus einem Modpack einen fertigen Server-Ordner mit Loader, den Server-Mods, der Konfiguration und einer start.bat. Mods, die nur für den Client sind, werden weggelassen."
-    },
-    {
-      "title": "Spielzeit im Hintergrund",
-      "text": "Sobald Minecraft läuft, wandert Modstack in den Infobereich neben der Uhr und misst die Spielzeit. Nach dem Spielen kommt es zurück. Schließt du Modstack während des Spielens, läuft es automatisch im Hintergrund weiter. Beides lässt sich unter Optionen → Minecraft → Spielstart ändern."
-    },
-    {
-      "title": "Aufgeräumter Unterbau",
-      "text": "Die Oberfläche ist intern in kleinere Teile aufgeteilt und wird automatisch geprüft. Für dich ändert sich nichts, künftige Updates werden dadurch zuverlässiger."
+      "title": "Weniger Last im Hintergrund",
+      "text": "Die Prüfung, ob Minecraft läuft, ist deutlich leichter. Die 3D-Figuren auf der Startseite werden sparsamer gezeichnet, besonders wenn Modstack nicht im Vordergrund ist. Das schont Prozessor, Grafikkarte und Akku."
     }
   ]
 }

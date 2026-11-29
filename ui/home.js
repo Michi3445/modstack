@@ -226,6 +226,7 @@ async function mountSkin(sk, name) {
   sk.innerHTML = '';
   const canvas = document.createElement('canvas'); sk.appendChild(canvas);
   const v = new skinview3d.SkinViewer({ canvas, width: 300, height: 360 });
+  limitViewerFps(v, 60, 10);
   skinViewer = v;
   try { await v.loadSkin(data.skin, { model: data.slim ? 'slim' : 'default' }); } catch {}
   if (data.cape && S.showCape !== false) { try { await v.loadCape(data.cape); } catch {} }

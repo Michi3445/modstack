@@ -289,15 +289,21 @@ async function dropFiles(fileList) {
 }
 
 (async () => {
-  try { S = await call('settings:get', undefined, true); } catch { S = {}; }
+  // Einstellungen, Minecraft-Konto und Instanzliste gleichzeitig laden, dann sofort zeichnen
+  const [settings, acc] = await Promise.all([
+    call('settings:get', undefined, true).catch(() => ({})),
+    call('mc:account', undefined, true).catch(() => null),
+    prefetchInstances(),
+  ]);
+  S = settings || {}; account = acc;
   applySettings();
+  if (S.uiScale) call('win:zoomSet', S.uiScale, true).catch(() => {});
+  markView(S.startView || 'home');
+  await load();
+  // Alles Weitere erst nach dem ersten Bild
+  call('app:version', undefined, true).then((v) => { window.__ver = v; }).catch(() => {});
   await showPatchNotes(true);
   checkAppUpdate(false, true);
-  call('app:version', undefined, true).then((v) => { window.__ver = v; }).catch(() => {});
-  try { account = await call('mc:account', undefined, true); } catch { account = null; }
-  markView(S.startView || 'home');
-  if (S.uiScale) call('win:zoomSet', S.uiScale, true).catch(() => {});
-  await load();
   startFriendNotifications();
   api.invoke('appUpdate:ready').then((error) => { if (error) toast('App-Update fehlgeschlagen. ' + error, true); }).catch(() => {});
   setInterval(() => checkAppUpdate(false), 2 * 3600000);
