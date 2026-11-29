@@ -114,7 +114,7 @@ Prefer no installer? Extract the [portable ZIP](https://github.com/Michi3445/mod
 
 ```
 npm install
-npx @electron/packager . Modstack --platform=win32 --arch=x64 --asar --icon=assets/modstack.ico --ignore='\.log$' --ignore='^[\\/]test([\\/]|$)'
+npx @electron/packager . Modstack --platform=win32 --arch=x64 --asar --icon=assets/modstack.ico --ignore='\.log$' --ignore='^[\\/](test|docs)([\\/]|$)'
 ```
 
 ### Tests
