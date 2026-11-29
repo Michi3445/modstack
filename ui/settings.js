@@ -13,58 +13,73 @@ const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Ari
 const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
 
 // Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
-// Vulkan: Lavaströme, die nach unten breiter werden; Glut läuft als helle und dunkle Flecken hinab
-const LAVA_STREAMS = [
-  [[181, 16], [177, 48], [168, 76], [158, 102], [147, 130], [131, 162], [114, 202]],
-  [[199, 16], [204, 46], [215, 74], [227, 100], [240, 128], [256, 164], [271, 202]],
-  [[190, 18], [192, 52], [188, 86], [192, 118], [196, 150], [190, 176], [194, 202]],
-];
-function lavaPoint(pts, u) {                              // zwei kubische Bezier-Abschnitte
-  const seg = u < 0.5 ? 0 : 1, k = seg ? (u - 0.5) * 2 : u * 2, o = seg * 3;
-  const [a, b, c, d] = [pts[o], pts[o + 1], pts[o + 2], pts[o + 3]], m = 1 - k;
+// Vulkan: ein gewundener Lavafluss an der rechten Flanke, mit dunklen Felsbrocken am Ufer
+const LAVA_PATH = [[196, 14], [198, 30], [214, 34], [212, 52], [210, 70], [194, 72], [200, 92], [206, 112], [240, 112], [240, 134], [240, 156], [220, 166], [236, 202]];
+function lavaPoint(pts, u) {                              // beliebig viele kubische Bezier-Abschnitte
+  const n = (pts.length - 1) / 3, f = Math.min(n - 1e-9, u * n), seg = Math.floor(f), k = f - seg, o = seg * 3, m = 1 - k;
+  const [a, b, c, d] = [pts[o], pts[o + 1], pts[o + 2], pts[o + 3]];
   return [m * m * m * a[0] + 3 * m * m * k * b[0] + 3 * m * k * k * c[0] + k * k * k * d[0],
           m * m * m * a[1] + 3 * m * m * k * b[1] + 3 * m * k * k * c[1] + k * k * k * d[1]];
 }
+const LAVA_ROCKS = (() => {                               // feste Felsbrocken links und rechts des Flusses
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out = [];
+  for (let u = 0.06; u < 0.97; u += 0.07 + rnd() * 0.07) out.push({ u, side: rnd() < 0.5 ? -1 : 1, size: 0.6 + rnd() * 1.1, off: rnd(), sides: 5 + ((rnd() * 3) | 0) });
+  return out;
+})();
 function drawLava(ctx, w, h, t) {
   const sx = w / 380, sy = h / 202, sc = Math.min(sx, sy);
-  LAVA_STREAMS.forEach((pts, n) => {
-    const len = 1, speed = 0.9 + n * 0.17;
-    // 1. weicher Glutschein
-    ctx.globalCompositeOperation = 'lighter';
-    for (let u = 0; u <= len; u += 0.02) {
-      const [x, y] = lavaPoint(pts, u), r = (4 + u * 10) * sc;
-      const g = ctx.createRadialGradient(x * sx, y * sy, 0, x * sx, y * sy, r * 2.4);
-      g.addColorStop(0, 'rgba(255,90,20,0.16)'); g.addColorStop(1, 'rgba(255,40,10,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * sx, y * sy, r * 2.4, 0, 6.283); ctx.fill();
-    }
-    // 2. Strom mit fließender Glut (hell = flüssig, dunkel = erkaltete Kruste)
-    ctx.globalCompositeOperation = 'source-over';
-    for (let u = 0; u <= len; u += 0.0045) {
-      const [x, y] = lavaPoint(pts, u);
-      const r = (1.1 + u * 4.2) * sc * (1 + 0.12 * Math.sin(u * 40 + n));
-      const flow = 0.5 + 0.5 * Math.sin(u * 34 - t * 2.4 * speed + n * 2);
-      const flow2 = 0.5 + 0.5 * Math.sin(u * 13 - t * 1.3 * speed + n);
-      const heat = Math.min(1, (0.35 + 0.65 * flow * flow2) * (1.15 - u * 0.35));
-      const R = 150 + 105 * heat, G = 25 + 200 * heat ** 1.6, B = 8 + 110 * heat ** 4;
-      ctx.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
-      ctx.beginPath(); ctx.arc(x * sx, y * sy, r, 0, 6.283); ctx.fill();
-    }
-    // 3. helle Kernlinie, die mitfließt
-    ctx.globalCompositeOperation = 'lighter';
-    for (let u = 0; u <= len; u += 0.006) {
-      const [x, y] = lavaPoint(pts, u);
-      const flow = Math.max(0, Math.sin(u * 34 - t * 2.4 * speed + n * 2)) ** 3;
-      ctx.globalAlpha = 0.5 * flow; ctx.fillStyle = '#fff2b0';
-      ctx.beginPath(); ctx.arc(x * sx, y * sy, (0.6 + u * 1.2) * sc, 0, 6.283); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    // 4. kleine Glutpfütze am Ende
-    const [ex, ey] = lavaPoint(pts, len), pr = (14 + n * 2) * sc;
-    const pg = ctx.createRadialGradient(ex * sx, ey * sy, 0, ex * sx, ey * sy, pr);
-    pg.addColorStop(0, 'rgba(255,170,60,0.55)'); pg.addColorStop(1, 'rgba(255,60,20,0)');
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(ex * sx, ey * sy, pr, pr * 0.35, 0, 0, 6.283); ctx.fill();
-  });
+  const at = (u) => { const [x, y] = lavaPoint(LAVA_PATH, u); return [x * sx, y * sy]; };
+  const width = (u) => (3 + u * 8.5) * sc;                // oben schmal, unten breit
+  const normal = (u) => { const [x1, y1] = at(Math.max(0, u - 0.004)), [x2, y2] = at(Math.min(1, u + 0.004)); const l = Math.hypot(x2 - x1, y2 - y1) || 1; return [-(y2 - y1) / l, (x2 - x1) / l, (x2 - x1) / l, (y2 - y1) / l]; };
+  // 1. Glutschein am Hang
+  ctx.globalCompositeOperation = 'lighter';
+  for (let u = 0; u <= 1; u += 0.025) {
+    const [x, y] = at(u), r = width(u) * 3.2;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,90,25,0.2)'); g.addColorStop(1, 'rgba(255,40,10,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  }
   ctx.globalCompositeOperation = 'source-over';
+  // 2. dunkles Felsufer
+  ctx.fillStyle = '#2a0e0c';
+  for (let u = 0; u <= 1; u += 0.003) { const [x, y] = at(u); ctx.beginPath(); ctx.arc(x, y, width(u) + 2.4 * sc, 0, 6.283); ctx.fill(); }
+  // 3. flüssige Lava: Rot und Orange fließen ineinander
+  for (let u = 0; u <= 1; u += 0.0025) {
+    const [x, y] = at(u);
+    const a = 0.5 + 0.5 * Math.sin(u * 46 - t * 2.1), b = 0.5 + 0.5 * Math.sin(u * 17 - t * 1.2 + 1.3);
+    const heat = 0.35 + 0.65 * a * b;
+    ctx.fillStyle = `rgb(255,${(70 + 120 * heat) | 0},${(40 + 30 * heat) | 0})`;
+    ctx.beginPath(); ctx.arc(x, y, width(u), 0, 6.283); ctx.fill();
+  }
+  // 4. helle Schlieren, die flussabwärts wandern (längliche Flecken entlang der Strömung)
+  for (let k = 0; k < 26; k++) {
+    const u = ((k / 26) + t * 0.035 * (1 + (k % 3) * 0.15)) % 1;
+    const [x, y] = at(u), [nx, ny, tx, ty] = normal(u), side = Math.sin(k * 2.7) * 0.55;
+    const px = x + nx * width(u) * side, py = y + ny * width(u) * side;
+    const len = width(u) * (1.1 + (k % 4) * 0.35), thick = width(u) * 0.28;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(ty, tx));
+    ctx.globalAlpha = 0.75 * Math.sin(u * Math.PI) ** 0.4;
+    ctx.fillStyle = k % 3 ? '#ffd463' : '#fff0b8';
+    ctx.beginPath(); ctx.ellipse(0, 0, len, thick, 0, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  // 5. Felsbrocken am Ufer
+  for (const rk of LAVA_ROCKS) {
+    const [x, y] = at(rk.u), [nx, ny] = normal(rk.u), r = (1.6 + rk.size * 2.2) * sc * (0.7 + rk.u * 0.6);
+    const d = width(rk.u) + r * 0.55;
+    const bx = x + nx * d * rk.side, by = y + ny * d * rk.side;
+    ctx.fillStyle = '#34130f'; ctx.beginPath();          // kantiger Stein
+    for (let k = 0; k < rk.sides; k++) { const ang = k / rk.sides * 6.283 + rk.off * 6, rr = r * (0.78 + 0.32 * Math.sin(k * 2.1 + rk.off * 9)); ctx.lineTo(bx + Math.cos(ang) * rr * 1.2, by + Math.sin(ang) * rr * 0.85); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,120,60,0.45)'; ctx.lineWidth = 0.8 * sc; ctx.stroke();   // Glutkante zur Lava hin
+    ctx.fillStyle = 'rgba(255,170,130,0.16)'; ctx.beginPath(); ctx.ellipse(bx - r * 0.3, by - r * 0.3, r * 0.45, r * 0.25, 0, 0, 6.283); ctx.fill();
+  }
+  // 6. Glutsee am Fuß
+  const [ex, ey] = at(1), pr = 22 * sc;
+  const pg = ctx.createRadialGradient(ex, ey, 0, ex, ey, pr);
+  pg.addColorStop(0, 'rgba(255,170,60,0.6)'); pg.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(ex, ey, pr, pr * 0.35, 0, 0, 6.283); ctx.fill();
 }
 
 // Meer: weiche, flackernde Mondspiegelung aus vielen kurzen Lichtstreifen und ruhige Wellenlichter
