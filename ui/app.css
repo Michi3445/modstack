@@ -1010,3 +1010,46 @@
   .room.vulkan .cracks .core { stroke: #ffb04a; stroke-width: 1.6; }
   body:not(.noanim) .room.vulkan .cracks { animation: lavaPulse 3s ease-in-out infinite alternate; }
   .room.vulkan .cracks { -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.35), #000 30%, #000 75%, transparent); }
+
+  /* ---------- Räume: Hintergrund weiter nach hinten (alles kleiner, näher am Horizont) ---------- */
+  /* Vulkan */
+  .room.vulkan .volcano { width: 270px; margin-left: -135px; top: calc(var(--hz, 63%) - 136px); height: 137px; }
+  .room.vulkan .crater { top: calc(var(--hz, 63%) - 146px); width: 92px; height: 42px; margin-left: -46px; }
+  .room.vulkan .smoke { top: calc(var(--hz, 63%) - 160px); width: 58px; height: 58px; margin-left: -29px; }
+  .room.vulkan .glowsky { top: calc(var(--hz, 63%) - 200px); width: 440px; height: 280px; margin-left: -220px; }
+  .room.vulkan .lavalake { top: calc(var(--hz, 63%) - 9px); width: 300px; height: 24px; margin-left: -150px; }
+  .room.vulkan .range.far { top: calc(var(--hz, 63%) - 70px); height: 70px; }
+  .room.vulkan .range.near { top: calc(var(--hz, 63%) - 48px); height: 48px; }
+  @keyframes smoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .7; } 100% { transform: translate(36px, -110px) scale(2.2); opacity: 0; } }
+
+  /* Synthwave */
+  .room.synth .sun { width: 210px; height: 210px; margin-left: -105px; }
+  .room.synth .sunglow { width: 380px; height: 200px; margin-left: -190px; }
+  .room.synth .mnt { top: calc(var(--hz, 63%) - 70px); height: 72px; }
+  .room.synth .mnt.back { top: calc(var(--hz, 63%) - 98px); height: 100px; }
+  .room.synth .palm { top: calc(var(--hz, 63%) - 113px); width: 80px; height: 115px; }
+  .room.synth .palm.r { top: calc(var(--hz, 63%) - 92px); height: 94px; }
+  .room.synth .sunrefl { width: 200px; margin-left: -100px; height: 90px; }
+
+  /* Meer */
+  .room.meer .moon { width: 58px; height: 58px; top: calc(var(--hz, 63%) - 150px); }
+  .room.meer .halo { left: calc(62% + 29px); top: calc(var(--hz, 63%) - 121px); width: 280px; height: 280px; margin: -140px 0 0 -140px; }
+  .room.meer .moon i { background: radial-gradient(circle at 30% 60%, rgba(170,160,135,.35) 0 6px, transparent 7px), radial-gradient(circle at 62% 34%, rgba(170,160,135,.3) 0 4px, transparent 5px), radial-gradient(circle at 70% 70%, rgba(170,160,135,.25) 0 8px, transparent 9px), radial-gradient(circle at 75% 45%, transparent 55%, rgba(0,0,0,.18)); }
+  .room.meer .cloud.c1 { width: 170px; top: calc(var(--hz, 63%) - 130px); height: 24px; }
+  .room.meer .cloud.c2 { width: 120px; top: calc(var(--hz, 63%) - 100px); height: 20px; }
+  .room.meer .cloud.c3 { width: 210px; top: calc(var(--hz, 63%) - 170px); height: 26px; }
+  .room.meer .coast { top: calc(var(--hz, 63%) - 34px); height: 36px; }
+  .room.meer .island { top: calc(var(--hz, 63%) - 22px); width: 150px; height: 24px; }
+  .room.meer .lighthouse { left: calc(8% + 80px); top: calc(var(--hz, 63%) - 62px); width: 11px; height: 44px; background: repeating-linear-gradient(to bottom, #0b1220 0 7px, #e8edf6 7px 12px); }
+  .room.meer .lamp { left: calc(8% + 80.5px); top: calc(var(--hz, 63%) - 68px); width: 10px; height: 7px; box-shadow: 0 0 10px 4px rgba(255,240,180,.7); }
+  .room.meer .lhbeam { left: calc(8% + 85px); top: calc(var(--hz, 63%) - 65px); height: 46px; margin-top: -23px; }
+
+  /* Weltraum */
+  .room.weltraum .planet { width: 96px; height: 96px; top: 14%; }
+  .room.weltraum .ring { left: calc(12% - 32px); top: calc(14% + 34px); width: 160px; height: 30px; border-width: 3px; }
+  .room.weltraum .orbit { left: calc(12% + 48px); top: calc(14% + 48px); }
+  .room.weltraum .moonlet { width: 14px; height: 14px; margin: -7px; }
+  body:not(.noanim) .room.weltraum .moonlet { animation-name: orbitFar; }
+  @keyframes orbitFar { from { transform: rotate(0deg) translateX(76px) rotate(0deg); } to { transform: rotate(360deg) translateX(76px) rotate(-360deg); } }
+  .room.weltraum .galaxy { width: 100px; height: 38px; }
+  .room.vulkan .volcano, .room.vulkan .crater, .room.vulkan .smoke, .room.vulkan .glowsky, .room.vulkan .lavalake { left: 70%; }

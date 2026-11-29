@@ -85,7 +85,7 @@ function drawLava(ctx, w, h, t) {
 // Meer: weiche, flackernde Mondspiegelung aus vielen kurzen Lichtstreifen und ruhige Wellenlichter
 function drawSea(ctx, cv, w, h, t, parts) {
   const hz = parseFloat(getComputedStyle(cv.parentElement).getPropertyValue('--hz')) || h * 0.63;
-  const depth = Math.max(1, h - hz), mx = w * 0.62 + 46;
+  const depth = Math.max(1, h - hz), mx = w * 0.62 + 29;
   ctx.globalCompositeOperation = 'lighter';
   // weicher Grundschein unter dem Mond
   const col = ctx.createRadialGradient(mx, hz, 0, mx, hz, depth * 0.9);
@@ -95,7 +95,7 @@ function drawSea(ctx, cv, w, h, t, parts) {
     const d = (y - hz) / depth;                          // 0 am Horizont, 1 unten
     const fade = (1 - d) ** 1.4;
     const n1 = Math.sin(y * 0.21 + t * 1.7), n2 = Math.sin(y * 0.083 - t * 1.1), n3 = Math.sin(y * 0.53 + t * 2.9);
-    const width = (26 + d * 150) * (0.45 + 0.55 * (n1 * 0.5 + 0.5));
+    const width = (16 + d * 120) * (0.45 + 0.55 * (n1 * 0.5 + 0.5));
     const x = mx + n2 * (2 + d * 7) - width / 2;
     const a = fade * (0.12 + 0.45 * Math.max(0, n3) ** 2);
     if (a < 0.02) continue;
