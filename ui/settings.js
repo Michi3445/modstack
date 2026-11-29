@@ -13,6 +13,53 @@ const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Ari
 const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
 
 // Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
+// Kleine Teilchen für die 3D-Räume: Sterne, Glühwürmchen, Funken, Staub im Scheinwerfer
+function roomParticles(cv, kind) {
+  const ctx = cv.getContext('2d');
+  let w = 0, h = 0, parts = [], last = performance.now(), lastDraw = 0;
+  const cs = getComputedStyle(document.documentElement);
+  const c1 = cs.getPropertyValue('--c1').trim() || '#fff';
+  const cfg = {
+    stars: { n: 1 / 2600, top: 0.62, color: () => (Math.random() < 0.2 ? c1 : '#ffffff') },
+    fireflies: { n: 1 / 18000, top: 0.35, color: () => '#d8ff7a' },
+    embers: { n: 1 / 9000, top: 0, color: () => (Math.random() < 0.5 ? '#ffb347' : '#ff6a2a') },
+    dust: { n: 1 / 9000, top: 0, color: () => '#ffffff' },
+  }[kind] || { n: 1 / 4000, top: 0, color: () => '#fff' };
+  const mk = (any) => ({ x: Math.random() * w, y: kind === 'stars' ? Math.random() * h * cfg.top : any ? cfg.top * h + Math.random() * h * (1 - cfg.top) : h + 6,
+    r: kind === 'stars' ? Math.random() * 1.3 + 0.3 : kind === 'fireflies' ? 1.6 + Math.random() * 1.2 : 0.8 + Math.random() * 1.6,
+    p: Math.random() * 6.3, s: 0.4 + Math.random(), vx: (Math.random() - 0.5) * 18, vy: 10 + Math.random() * 30, c: cfg.color() });
+  const resize = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    parts = Array.from({ length: Math.max(8, Math.round(w * h * cfg.n)) }, () => mk(true));
+  };
+  const draw = (now) => {
+    if (!cv.isConnected) return;
+    if (S.animations !== false) requestAnimationFrame(draw);
+    if (now - lastDraw < 1000 / (document.hasFocus() ? 40 : 8) - 2) return;
+    const t = now / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now; lastDraw = now;
+    ctx.clearRect(0, 0, w, h);
+    for (const q of parts) {
+      let a;
+      if (kind === 'stars') a = 0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p));
+      else if (kind === 'fireflies') {
+        q.x += Math.sin(t * 0.6 + q.p) * 14 * dt; q.y += Math.cos(t * 0.5 + q.p * 2) * 10 * dt;
+        a = Math.max(0, Math.sin(t * q.s * 1.4 + q.p)) ** 2;
+      } else {
+        q.y -= q.vy * dt * (kind === 'dust' ? 0.25 : 1); q.x += (q.vx * 0.3 + Math.sin(t + q.p) * 8) * dt;
+        if (q.y < -6) Object.assign(q, mk(false));
+        a = kind === 'dust' ? 0.25 + 0.25 * Math.sin(t + q.p) : Math.min(1, q.y / h * 1.6);
+      }
+      ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = q.c;
+      if (kind !== 'stars') { ctx.shadowColor = q.c; ctx.shadowBlur = kind === 'dust' ? 0 : 10; }
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
+    }
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  };
+  resize(); new ResizeObserver(resize).observe(cv);
+  requestAnimationFrame(draw);
+}
+
 function snowfall(cv, opt = {}) {
   const ctx = cv.getContext('2d');
   let w = 0, h = 0, flakes = [], last = performance.now();
@@ -40,12 +87,17 @@ function snowfall(cv, opt = {}) {
 }
 
 // 3D-Raum auf der Startseite
-const ROOMS = { synth: 'Synthwave', winter: 'Winter', none: 'Aus' };
+const ROOMS = { synth: 'Synthwave', winter: 'Winter', meer: 'Meer bei Nacht', weltraum: 'Weltraum', wald: 'Wald & Lagerfeuer', vulkan: 'Vulkan', buehne: 'Bühne', none: 'Aus' };
 const roomStyle = () => (S.room === false ? 'none' : (ROOMS[S.roomStyle] ? S.roomStyle : 'synth'));
 function roomHTML() {
   const st = roomStyle();
-  if (st === 'winter') return '<div class="room winter"><div class="moon"></div><div class="trees l"></div><div class="trees r"></div><div class="snowline"></div><i class="floor"></i><canvas class="rsnow"></canvas></div>';
-  if (st === 'synth') return '<div class="room synth"><div class="sunglow"></div><div class="sun"></div><div class="horizon"></div><i class="floor"></i></div>';
+  if (st === 'winter') return '<div class="room winter"><div class="aurora"></div><div class="moon"></div><div class="trees l"></div><div class="trees r"></div><div class="snowline"></div><i class="floor"></i><canvas class="rsnow"></canvas></div>';
+  if (st === 'synth') return '<div class="room synth"><canvas class="rp" data-p="stars"></canvas><div class="sunglow"></div><div class="sun"></div><div class="mnt back"></div><div class="mnt"></div><div class="horizon"></div><i class="floor"></i></div>';
+  if (st === 'meer') return '<div class="room meer"><div class="sky"></div><canvas class="rp" data-p="stars"></canvas><div class="moon"></div><div class="water"></div><div class="glint"></div><div class="horizon"></div></div>';
+  if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><canvas class="rp" data-p="stars"></canvas><div class="planet"></div><div class="ring"></div><div class="beam"></div><div class="pad"></div></div>';
+  if (st === 'wald') return '<div class="room wald"><div class="sky"></div><div class="row back"></div><div class="row front"></div><div class="ground"></div><div class="fire"></div><canvas class="rp" data-p="fireflies"></canvas></div>';
+  if (st === 'vulkan') return '<div class="room vulkan"><div class="sky"></div><div class="crater"></div><div class="volcano"></div><div class="ground"></div><div class="lavaline"></div><i class="floor"></i><canvas class="rp" data-p="embers"></canvas></div>';
+  if (st === 'buehne') return '<div class="room buehne"><div class="wall"></div><div class="spot a"></div><div class="spot b"></div><div class="shine"></div><div class="podium"></div><canvas class="rp" data-p="dust"></canvas></div>';
   return '';
 }
 
@@ -86,11 +138,11 @@ const THEMES = {
   weihnachten: ['Weihnachten', { accent: 'weihnachten', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: true }],
   synthwave: ['Synthwave', { accent: 'sunset', base: 'lila', fx: 'grid', roomStyle: 'synth', room: true, xmas: false }],
   frost: ['Frost', { accent: 'frost', base: 'mitternacht', fx: 'snow', roomStyle: 'winter', room: true, xmas: false }],
-  nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'synth', room: true, xmas: false }],
+  nacht: ['Sternennacht', { accent: 'galaxy', base: 'schwarz', fx: 'stars', roomStyle: 'weltraum', room: true, xmas: false }],
   ozean: ['Ozean', { accent: 'ozean', base: 'mitternacht', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
-  abendrot: ['Abendrot', { accent: 'sunset', base: 'lila', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
+  abendrot: ['Abendrot', { accent: 'sunset', base: 'lila', fx: 'ribbon', roomStyle: 'meer', room: true, xmas: false }],
   polarlicht: ['Polarlicht', { accent: 'aurora', base: 'schwarz', fx: 'ribbon', roomStyle: 'none', room: true, xmas: false }],
-  wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'none', room: true, xmas: false }],
+  wald: ['Wald', { accent: 'gruen', base: 'wald', fx: 'glow', roomStyle: 'wald', room: true, xmas: false }],
   liquid: ['Liquid Glass', { accent: 'ozean', base: 'mitternacht', fx: 'aurora', roomStyle: 'none', room: true, xmas: false, glass: true, glassStyle: 'liquid' }],
 };
 const themeActive = (k) => Object.entries({ glassStyle: 'classic', ...THEMES[k][1] }).every(([a, b]) => (a === 'roomStyle' ? roomStyle() === b : a === 'xmas' ? !!S.xmas === b : a === 'room' ? true : a === 'glass' ? (S.glass !== false) === b : a === 'glassStyle' ? (S.glassStyle || 'classic') === b : (S[a] || { accent: 'neon', base: 'dunkel', fx: 'aurora' }[a]) === b));

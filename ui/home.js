@@ -34,6 +34,7 @@ async function renderHome() {
     ${showDet ? '<div class="home-r" id="hDet"></div>' : ''}
   </div>`;
   { const rs = document.querySelector('.room canvas.rsnow'); if (rs) snowfall(rs, { density: 4200 }); }
+  document.querySelectorAll('.room canvas.rp').forEach((cv) => roomParticles(cv, cv.dataset.p));
   $('#hName').textContent = name || 'Willkommen';
   if (name && S.nameTag !== false && S.showSkin !== false) { $('#hName').style.display = 'none'; document.querySelector('.home-hi').textContent = hi + ', ' + name; }
   const sk = $('#hSkin');

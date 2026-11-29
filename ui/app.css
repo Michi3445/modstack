@@ -819,3 +819,91 @@
   .wctl button:hover { background: rgba(255,255,255,.1) !important; color: var(--text); }
   .wctl .wc-close:hover { background: #e81123 !important; color: #fff; }
   body[data-look="transparent"]:not(.maxed) .wctl .wc-close { border-top-right-radius: 15px !important; }
+
+  /* ---------- 3D-Räume (Upgrade + neue Räume) ---------- */
+  .room canvas.rp { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .room .sky { position: absolute; left: 0; right: 0; top: 0; height: var(--hz, 63%); }
+
+  /* Synthwave: Berge mit Neonkante und Sterne */
+  .room.synth .mnt { position: absolute; left: -5%; right: -5%; top: calc(var(--hz, 63%) - 110px); height: 112px; filter: drop-shadow(0 -1px 0 var(--c1)) drop-shadow(0 0 8px color-mix(in srgb, var(--c1) 55%, transparent));
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--c2) 22%, #05030b), #05030b);
+    clip-path: polygon(0 100%, 0 70%, 8% 45%, 15% 62%, 24% 20%, 33% 58%, 40% 40%, 46% 66%, 54% 64%, 60% 35%, 68% 55%, 76% 12%, 85% 52%, 92% 38%, 100% 66%, 100% 100%); opacity: .95; }
+  .room.synth .mnt.back { top: calc(var(--hz, 63%) - 150px); height: 152px; opacity: .45; filter: blur(1px);
+    clip-path: polygon(0 100%, 0 60%, 10% 30%, 20% 55%, 30% 25%, 42% 50%, 52% 18%, 63% 48%, 72% 28%, 84% 58%, 94% 22%, 100% 45%, 100% 100%); }
+
+  /* Winter: Polarlicht am Himmel, glitzernder Schnee */
+  .room.winter .aurora { position: absolute; left: -10%; right: -10%; top: 4%; height: 38%; filter: blur(22px); opacity: .55; mix-blend-mode: screen;
+    background: linear-gradient(100deg, transparent 5%, rgba(80,255,190,.55) 25%, rgba(120,170,255,.5) 50%, rgba(190,120,255,.45) 72%, transparent 92%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 60%, transparent); border-radius: 50%; }
+  body:not(.noanim) .room.winter .aurora { animation: auroraSway 14s ease-in-out infinite alternate; }
+  @keyframes auroraSway { from { transform: translateX(-4%) skewX(-6deg) scaleY(.9); } to { transform: translateX(4%) skewX(6deg) scaleY(1.1); } }
+
+  /* Meer bei Nacht: Mond, Wasser mit Spiegelung */
+  .room.meer .sky { background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--c1) 14%, transparent) 75%, color-mix(in srgb, var(--c1) 30%, transparent) 100%); }
+  .room.meer .moon { position: absolute; left: 62%; top: calc(var(--hz, 63%) - 190px); width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fffdf4, #f2ecd8 55%, #d9d0b6); box-shadow: 0 0 70px 24px color-mix(in srgb, var(--c2) 30%, rgba(255,250,230,.25)); }
+  .room.meer .water { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0;
+    background: repeating-linear-gradient(to bottom, rgba(255,255,255,.05) 0 1px, transparent 1px 7px), linear-gradient(to bottom, color-mix(in srgb, var(--c1) 30%, #04101e), #020812 70%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); }
+  .room.meer .glint { position: absolute; left: calc(62% + 16px); width: 60px; top: var(--hz, 63%); height: 40%;
+    background: repeating-linear-gradient(to bottom, rgba(255,248,220,.75) 0 2px, transparent 2px 9px); filter: blur(.6px);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent), radial-gradient(ellipse 50% 100% at 50% 0, #000, transparent); -webkit-mask-composite: source-in; opacity: .8; }
+  body:not(.noanim) .room.meer .glint { animation: glint 3.2s linear infinite; }
+  @keyframes glint { from { background-position: 0 0; } to { background-position: 0 18px; } }
+  .room.meer .horizon { position: absolute; left: 0; right: 0; top: var(--hz, 63%); height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c1) 50%, transparent); }
+
+  /* Weltraum: Planet mit Ring, Nebel, schwebende Plattform */
+  .room.weltraum .nebula { position: absolute; inset: 0 0 auto 0; height: 80%; filter: blur(40px); opacity: .5;
+    background: radial-gradient(ellipse 35% 30% at 25% 30%, color-mix(in srgb, var(--c2) 55%, transparent), transparent 70%), radial-gradient(ellipse 30% 25% at 75% 20%, color-mix(in srgb, var(--c1) 45%, transparent), transparent 70%); }
+  .room.weltraum .planet { position: absolute; left: 12%; top: 10%; width: 130px; height: 130px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c1) 80%, #fff), var(--c1) 35%, color-mix(in srgb, var(--c2) 70%, #000) 75%, #05030b);
+    box-shadow: inset -18px -14px 30px rgba(0,0,0,.55), 0 0 40px color-mix(in srgb, var(--c1) 35%, transparent); }
+  .room.weltraum .ring { position: absolute; left: calc(12% - 45px); top: calc(10% + 48px); width: 220px; height: 40px; border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--c2) 60%, #fff); border-top-color: transparent; transform: rotate(-14deg); opacity: .75; box-shadow: 0 0 14px color-mix(in srgb, var(--c2) 40%, transparent); }
+  .room.weltraum .pad { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 18px); width: 300px; height: 56px; margin-left: -150px; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--c1) 50%, transparent), transparent 70%);
+    border: 2px solid color-mix(in srgb, var(--c1) 70%, transparent); box-shadow: 0 0 30px color-mix(in srgb, var(--c1) 55%, transparent), inset 0 0 22px color-mix(in srgb, var(--c1) 45%, transparent); }
+  body:not(.noanim) .room.weltraum .pad { animation: padPulse 4s ease-in-out infinite; }
+  @keyframes padPulse { 50% { box-shadow: 0 0 46px color-mix(in srgb, var(--c1) 75%, transparent), inset 0 0 30px color-mix(in srgb, var(--c1) 60%, transparent); } }
+  .room.weltraum .beam { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 260px); width: 200px; height: 260px; margin-left: -100px;
+    background: linear-gradient(to top, color-mix(in srgb, var(--c1) 22%, transparent), transparent); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); opacity: .6; }
+
+  /* Wald & Lagerfeuer: Baumreihen, Glühwürmchen, Feuerschein */
+  .room.wald .sky { background: radial-gradient(ellipse 40% 50% at 70% 25%, rgba(255,240,200,.12), transparent 70%), linear-gradient(to bottom, transparent, color-mix(in srgb, var(--c1) 12%, transparent)); }
+  .room.wald .row { position: absolute; left: -2%; right: -2%; background-repeat: repeat-x; background-position: bottom; }
+  .room.wald .row.back { top: calc(var(--hz, 63%) - 170px); height: 172px; background-size: auto 100%; opacity: .45;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='170'><g fill='%23132a20'><path d='M20 20 L40 70 H30 L48 115 H36 L56 170 H-16 L4 115 H-8 L10 70 H0 Z'/><path d='M80 0 L104 60 H92 L114 112 H100 L124 170 H36 L60 112 H46 L68 60 H56 Z'/><path d='M138 40 L156 85 H148 L164 125 H152 L170 170 H106 L124 125 H112 L128 85 H120 Z'/></g></svg>"); }
+  .room.wald .row.front { top: calc(var(--hz, 63%) - 120px); height: 122px; background-size: auto 100%; opacity: .95;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><g fill='%23050d09'><path d='M24 6 L44 52 H34 L52 90 H40 L58 120 H-10 L8 90 H-4 L14 52 H4 Z'/><path d='M180 14 L198 54 H190 L206 88 H196 L214 120 H146 L164 88 H154 L170 54 H162 Z'/></g></svg>"); }
+  .room.wald .ground { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0; background: linear-gradient(to bottom, #07120c, transparent); }
+  .room.wald .fire { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 90px); width: 460px; height: 200px; margin-left: -230px; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 60%, rgba(255,150,60,.32), rgba(255,90,30,.12) 40%, transparent 70%); mix-blend-mode: screen; }
+  body:not(.noanim) .room.wald .fire { animation: flicker 2.3s ease-in-out infinite alternate; }
+  @keyframes flicker { 0% { opacity: .75; } 30% { opacity: 1; } 55% { opacity: .82; } 80% { opacity: .95; } 100% { opacity: .78; } }
+
+  /* Vulkan: glühender Berg, Lavarisse im Boden, Funken */
+  .room.vulkan .sky { background: linear-gradient(to bottom, #12040a, color-mix(in srgb, #ff4d1a 25%, #1a0508) 90%); }
+  .room.vulkan .volcano { position: absolute; left: 58%; width: 380px; margin-left: -190px; top: calc(var(--hz, 63%) - 200px); height: 202px;
+    background: linear-gradient(to bottom, #2a0c0a, #0b0304); clip-path: polygon(0 100%, 34% 12%, 44% 4%, 56% 4%, 66% 12%, 100% 100%); }
+  .room.vulkan .crater { position: absolute; left: 58%; top: calc(var(--hz, 63%) - 216px); width: 120px; height: 60px; margin-left: -60px; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 70%, rgba(255,170,60,.9), rgba(255,70,20,.5) 45%, transparent 72%); filter: blur(6px); }
+  body:not(.noanim) .room.vulkan .crater { animation: flicker 1.8s ease-in-out infinite alternate; }
+  .room.vulkan .floor { top: var(--hz, 63%) !important; background-image: linear-gradient(rgba(255,110,40,.75) 2px, transparent 2px), linear-gradient(90deg, rgba(255,80,30,.6) 2px, transparent 2px) !important;
+    background-size: 90px 60px !important; filter: drop-shadow(0 0 4px rgba(255,100,30,.8)); -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.2), #000 25%, rgba(0,0,0,.3) 80%, transparent) !important; }
+
+  /* Bühne: Podest mit Scheinwerfern */
+  .room.buehne .wall { position: absolute; inset: 0; background: radial-gradient(ellipse 45% 55% at 50% 45%, color-mix(in srgb, var(--c1) 16%, transparent), transparent 70%); }
+  .room.buehne .spot { position: absolute; top: -5%; width: 240px; height: calc(var(--hz, 63%) + 40px); margin-left: -120px; transform-origin: 50% 0; mix-blend-mode: screen;
+    background: linear-gradient(to bottom, rgba(255,255,255,.28), color-mix(in srgb, var(--c1) 12%, transparent) 70%, transparent);
+    clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); filter: blur(2px); }
+  .room.buehne .spot.a { left: 32%; transform: rotate(-16deg); } .room.buehne .spot.b { left: 68%; transform: rotate(16deg); }
+  body:not(.noanim) .room.buehne .spot.a { animation: spotA 7s ease-in-out infinite alternate; }
+  body:not(.noanim) .room.buehne .spot.b { animation: spotB 8s ease-in-out infinite alternate; }
+  @keyframes spotA { from { transform: rotate(-22deg); } to { transform: rotate(-10deg); } }
+  @keyframes spotB { from { transform: rotate(22deg); } to { transform: rotate(10deg); } }
+  .room.buehne .podium { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 22px); width: 320px; height: 64px; margin-left: -160px; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.18), rgba(255,255,255,.04) 60%, transparent 72%), linear-gradient(to bottom, #232836, #0b0d13);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--c1) 80%, transparent), 0 0 24px color-mix(in srgb, var(--c1) 40%, transparent), 0 18px 30px rgba(0,0,0,.5); }
+  .room.buehne .shine { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--c1) 10%, transparent), transparent 60%); }
+  .room.vulkan .ground { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0; background: linear-gradient(to bottom, #1c0606, #0a0203 70%, transparent); }
+  .room.vulkan .lavaline { position: absolute; left: 0; right: 0; top: var(--hz, 63%); height: 2px; background: linear-gradient(90deg, transparent, #ff7a2a 25%, #ffb347 50%, #ff7a2a 75%, transparent); box-shadow: 0 0 18px 4px rgba(255,100,30,.55); }
