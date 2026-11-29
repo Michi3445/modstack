@@ -59,7 +59,9 @@ function roomParticles(cv, kind) {
     embers: { n: 1 / 9000, top: 0, color: () => (Math.random() < 0.5 ? '#ffb347' : '#ff6a2a') },
     dust: { n: 1 / 9000, top: 0, color: () => '#ffffff' },
   }[kind] || { n: 1 / 4000, top: 0, color: () => '#fff' };
-  const mk = (any) => ({ x: Math.random() * w, y: kind === 'stars' ? Math.random() * h * cfg.top : any ? cfg.top * h + Math.random() * h * (1 - cfg.top) : h + 6,
+  let hz = 0, hzAt = 0;
+  const horizon = (now) => { if (!hz || now - hzAt > 1000) { hzAt = now; hz = parseFloat(getComputedStyle(cv.parentElement).getPropertyValue('--hz')) || h * 0.63; } return hz; };
+  const mk = (any) => ({ x: Math.random() * w, y: kind === 'stars' ? Math.random() * (hz || h * cfg.top) : any ? cfg.top * h + Math.random() * h * (1 - cfg.top) : h + 6,
     r: kind === 'stars' ? Math.random() * 1.3 + 0.3 : kind === 'rocks' ? 5 + Math.random() * 9 : kind === 'glitter' ? 0.6 + Math.random() * 1.2 : 0.8 + Math.random() * 1.6,
     rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 0.6,
     p: Math.random() * 6.3, s: 0.4 + Math.random(), vx: (Math.random() - 0.5) * 18, vy: 10 + Math.random() * 30, c: cfg.color() });
@@ -74,10 +76,11 @@ function roomParticles(cv, kind) {
     if (now - lastDraw < 1000 / (document.hasFocus() ? 40 : 8) - 2) return;
     const t = now / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now; lastDraw = now;
     ctx.clearRect(0, 0, w, h);
+    const hzNow = horizon(now);
     if (kind === 'sea') { drawSea(ctx, cv, w, h, t, parts); return; }
     for (const q of parts) {
       let a;
-      if (kind === 'stars') a = 0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p));
+      if (kind === 'stars') { if (q.y > hzNow - 6) { q.y = Math.random() * (hzNow - 10); } a = (0.25 + 0.75 * Math.abs(Math.sin(t * q.s + q.p))) * Math.min(1, (hzNow - q.y) / 60); }
       else if (kind === 'glitter') a = Math.max(0, Math.sin(t * q.s * 2.2 + q.p)) ** 6;
       else if (kind === 'rocks') {
         q.x += (6 + q.s * 8) * dt; q.rot += q.spin * dt; if (q.x > w + 20) { q.x = -20; q.y = Math.random() * h * 0.6; }
@@ -138,12 +141,27 @@ function snowfall(cv, opt = {}) {
 // 3D-Raum auf der Startseite
 const ROOMS = { synth: 'Synthwave', meer: 'Meer bei Nacht', weltraum: 'Weltraum', vulkan: 'Vulkan', buehne: 'Bühne', none: 'Aus' };
 const roomStyle = () => (S.room === false ? 'none' : (ROOMS[S.roomStyle] ? S.roomStyle : 'synth'));
+function lavaCracks() {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let d = '';
+  for (let k = 0; k < 16; k++) {
+    let x = 40 + rnd() * 920, y = 0;
+    const drift = (x - 500) / 500;                       // je weiter außen, desto stärker nach außen
+    d += `M${x.toFixed(1)} 0`;
+    while (y < 300) {
+      y += 18 + rnd() * 30; x += drift * (14 + y * 0.12) + (rnd() - 0.5) * 34;
+      d += ` L${x.toFixed(1)} ${Math.min(300, y).toFixed(1)}`;
+      if (rnd() < 0.22) { const bx = x + (rnd() - 0.5) * 120, by = Math.min(300, y + 30 + rnd() * 40); d += ` M${x.toFixed(1)} ${y.toFixed(1)} L${bx.toFixed(1)} ${by.toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)}`; }
+    }
+  }
+  return `<svg class="cracks" viewBox="0 0 1000 300" preserveAspectRatio="none"><path class="glow" d="${d}"/><path class="core" d="${d}"/></svg>`;
+}
 function roomHTML() {
   const st = roomStyle();
   if (st === 'synth') return '<div class="room synth"><canvas class="rp" data-p="stars"></canvas><div class="sunglow"></div><div class="sun"></div><div class="mnt back"></div><div class="mnt"></div><div class="palm l"></div><div class="palm r"></div><div class="horizon"></div><i class="floor"></i><div class="sunrefl"></div><div class="fog"></div></div>';
-  if (st === 'meer') return '<div class="room meer"><div class="sky"></div><canvas class="rp" data-p="stars"></canvas><div class="moon"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="lhbeam"></div><div class="island"></div><div class="lighthouse"></div><div class="lamp"></div><div class="water"></div><canvas class="rp" data-p="sea"></canvas><div class="horizon"></div></div>';
-  if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><canvas class="rp" data-p="stars"></canvas><div class="planet"><i></i></div><div class="ring"></div><div class="orbit"><div class="moonlet"></div></div><canvas class="rp" data-p="rocks"></canvas><div class="beam"></div><div class="pad"></div><svg class="padring" viewBox="0 0 300 56"><ellipse class="dash" cx="150" cy="28" rx="146" ry="25"/><ellipse class="dash2" cx="150" cy="28" rx="120" ry="19"/></svg></div>';
-  if (st === 'vulkan') return '<div class="room vulkan"><div class="sky"></div><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div><div class="crater"></div><div class="volcano"><svg viewBox="0 0 380 202" preserveAspectRatio="none"><defs><linearGradient id="vgBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a120c"/><stop offset=".35" stop-color="#1e0907"/><stop offset="1" stop-color="#090203"/></linearGradient><linearGradient id="lavaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe38a"/><stop offset=".35" stop-color="#ff8a2a"/><stop offset="1" stop-color="#c2260e"/></linearGradient><filter id="lavaBlur" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="3.5"/></filter><path id="lv1" d="M181 16 C177 48 168 76 158 102 C147 130 131 162 114 202"/><path id="lv2" d="M199 16 C204 46 215 74 227 100 C240 128 256 164 271 202"/><path id="lv3" d="M190 18 C192 52 188 86 193 118 C196 140 194 156 197 170"/></defs><path d="M0 202 C70 176 112 128 138 70 C150 42 160 24 168 15 C180 11 200 11 212 15 C220 24 230 42 242 70 C268 128 310 176 380 202 Z" fill="url(#vgBody)"/><path d="M168 15 C180 11 200 11 212 15" fill="none" stroke="#ff9a3c" stroke-width="3" opacity=".9" filter="url(#lavaBlur)"/><g class="lv-glow" filter="url(#lavaBlur)"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-core"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-flow"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g></svg></div><div class="ground"></div><div class="lavaline"></div><i class="floor"></i><canvas class="rp" data-p="embers"></canvas></div>';
+  if (st === 'meer') return '<div class="room meer"><canvas class="rp" data-p="stars"></canvas><div class="halo"></div><div class="moon"><i></i></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><svg class="coast" viewBox="0 0 1000 60" preserveAspectRatio="none"><path class="far" d="M0 60 L0 38 C60 30 110 22 170 28 C230 34 260 16 330 20 C400 24 430 40 520 42 L1000 46 L1000 60 Z"/><path class="near" d="M560 60 L560 50 C640 40 700 30 780 36 C850 41 900 30 1000 34 L1000 60 Z"/></svg><div class="lhbeam"></div><div class="island"></div><div class="lighthouse"></div><div class="lamp"></div><div class="water"></div><canvas class="rp" data-p="sea"></canvas><div class="horizon"></div></div>';
+  if (st === 'weltraum') return '<div class="room weltraum"><div class="nebula"></div><div class="galaxy"></div><canvas class="rp" data-p="stars"></canvas><div class="ring back"></div><div class="planet"><i></i><b></b></div><div class="ring front"></div><div class="orbit"><div class="moonlet"></div></div><canvas class="rp" data-p="rocks"></canvas><div class="beam"></div><div class="pad"></div><svg class="padring" viewBox="0 0 300 56"><ellipse class="dash" cx="150" cy="28" rx="146" ry="25"/><ellipse class="dash2" cx="150" cy="28" rx="120" ry="19"/></svg></div>';
+  if (st === 'vulkan') return '<div class="room vulkan"><div class="glowsky"></div><svg class="range far" viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0 120 L0 70 L60 40 L110 66 L180 22 L240 58 L300 34 L370 72 L430 30 L500 60 L560 18 L640 64 L700 36 L780 70 L840 28 L920 62 L1000 40 L1000 120 Z"/></svg><svg class="range near" viewBox="0 0 1000 90" preserveAspectRatio="none"><path d="M0 90 L0 50 L90 24 L160 52 L250 30 L330 64 L700 66 L780 26 L860 48 L940 20 L1000 44 L1000 90 Z"/></svg><div class="smoke s1"></div><div class="smoke s2"></div><div class="smoke s3"></div><div class="crater"></div><div class="volcano"><svg viewBox="0 0 380 202" preserveAspectRatio="none"><defs><linearGradient id="vgBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a120c"/><stop offset=".35" stop-color="#1e0907"/><stop offset="1" stop-color="#090203"/></linearGradient><linearGradient id="lavaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe38a"/><stop offset=".35" stop-color="#ff8a2a"/><stop offset="1" stop-color="#c2260e"/></linearGradient><filter id="lavaBlur" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="3.5"/></filter><path id="lv1" d="M181 16 C177 48 168 76 158 102 C147 130 131 162 114 202"/><path id="lv2" d="M199 16 C204 46 215 74 227 100 C240 128 256 164 271 202"/><path id="lv3" d="M190 18 C192 52 188 86 193 118 C196 140 194 156 197 170"/></defs><path d="M0 202 C70 176 112 128 138 70 C150 42 160 24 168 15 C180 11 200 11 212 15 C220 24 230 42 242 70 C268 128 310 176 380 202 Z" fill="url(#vgBody)"/><path d="M168 15 C180 11 200 11 212 15" fill="none" stroke="#ff9a3c" stroke-width="3" opacity=".9" filter="url(#lavaBlur)"/><g class="lv-glow" filter="url(#lavaBlur)"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-core"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g><g class="lv-flow"><use href="#lv1"/><use href="#lv2"/><use href="#lv3"/></g></svg></div><div class="lavalake"></div><div class="ground"></div>' + lavaCracks() + '<div class="lavaline"></div><canvas class="rp" data-p="embers"></canvas></div>';
   if (st === 'buehne') return '<div class="room buehne"><div class="wall"></div><div class="stagefloor"></div><div class="spot a"></div><div class="spot b"></div><div class="spot c"></div><div class="curtain l"></div><div class="curtain r"></div><div class="valance"></div><div class="truss"></div><div class="lamps"></div><div class="shine"></div><div class="podium"></div><svg class="rimlights" viewBox="0 0 320 64"><ellipse class="glow" cx="160" cy="31" rx="155" ry="28"/><ellipse class="bulbs" cx="160" cy="31" rx="155" ry="28"/></svg><canvas class="rp" data-p="dust"></canvas></div>';
   return '';
 }
