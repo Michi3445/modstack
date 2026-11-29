@@ -2,8 +2,8 @@
   "version": "1.32.0",
   "changes": [
     {
-      "title": "Gemeinsame Packs: alle dürfen mitmachen",
-      "text": "In gemeinsamen Packs können jetzt alle im Chat oder in der Gruppe Mods hinzufügen, ändern und entfernen, nicht nur der Besitzer. Deine Änderungen werden automatisch geteilt. Gibt es eine neuere Pack-Version, übernimmst du sie zuerst. Auch der Besitzer sieht jetzt den Hinweis, wenn jemand anders etwas geändert hat."
+      "title": "Gemeinsame Packs: alle machen mit, viel übersichtlicher",
+      "text": "In gemeinsamen Packs können jetzt alle im Chat oder in der Gruppe Mods hinzufügen, ändern und entfernen, nicht nur der Besitzer. Über den Mods zeigt eine Leiste immer, ob dein Pack aktuell ist, ob es eine neue Version gibt oder ob du noch Änderungen teilen musst. Die Pack-Karte steht ganz oben in den Einstellungen, und Änderungen werden übersichtlich nach Neu, Geändert und Entfernt gezeigt."
     },
     {
       "title": "Experimentell: Minecraft ohne Launcher starten",
