@@ -26,7 +26,7 @@ try {
     New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($Output)) -Force | Out-Null
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$Output" `
         "/win32icon:$(Join-Path $root 'assets\modstack.ico')" `
-        "/resource:$Zip,Modstack-win.zip" "/resource:$versionFile,Modstack.version" `
+        "/resource:$Zip,Modstack-win.zip" "/resource:$versionFile,Modstack.version" "/resource:$(Join-Path $root 'assets\modstack.ico'),Modstack.ico" `
         /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
         /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll `
         (Join-Path $PSScriptRoot 'Setup.cs') (Join-Path $PSScriptRoot 'InstallPackage.cs') $info
