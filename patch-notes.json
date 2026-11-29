@@ -1,17 +1,13 @@
 {
-  "version": "1.27.0",
+  "version": "1.27.1",
   "changes": [
     {
-      "title": "Bessere Suche",
-      "text": "Mods, Ressourcenpakete, Shader und Modpacks lassen sich nach Kategorie filtern und sortieren. Bei Tippfehlern wie „essetial“ schlägt die Suche ähnliche Treffer vor."
+      "title": "Freunde auf der Startseite",
+      "text": "Bis zu sechs Freunde stehen neben deinem Skin. Online-Freunde drehen sich zueinander und unterhalten sich mit Gesten wie Zeigen, Lachen, Winken oder Schulterzucken. Offline-Freunde dösen ausgegraut daneben. Wer ein Modpack spielt, hat den Namen unter der Figur."
     },
     {
-      "title": "Prüfung vor der Installation",
-      "text": "Vor dem Installieren prüft Modstack, ob es eine passende Version gibt, ob bekannte Konflikte mit installierten Mods bestehen und ob benötigte Mods verfügbar sind."
-    },
-    {
-      "title": "Drag & Drop überall",
-      "text": "Dateien lassen sich irgendwo ins Fenster ziehen. Modpacks (.mrpack) werden als neue Instanz importiert, und Modstack warnt, wenn eine Mod für einen anderen Loader oder eine andere Minecraft-Version gedacht ist."
+      "title": "Online-Status standardmäßig an",
+      "text": "Bestätigte Freunde sehen jetzt standardmäßig, wann du online bist und welches Modpack du spielst. Beides kannst du unter Freunde → Profil abschalten."
     }
   ]
 }

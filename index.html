@@ -515,6 +515,15 @@
   .home-friend-skin[data-position="2"] { top: 54px; left: 0; }
   .home-friend-skin[data-position="3"] { top: 54px; right: 0; }
   .home-skins #hSkin { width: fit-content; margin-left: auto; margin-right: auto; }
+  .home-friend-skin[data-position="4"] { top: 96px; left: calc(50% - 360px); transform: scale(.86); }
+  .home-friend-skin[data-position="5"] { top: 96px; right: calc(50% - 360px); transform: scale(.86); }
+  .home-friend-skin.offline { opacity: .62; filter: grayscale(1) brightness(.85); }
+  .home-friend-skin.offline:hover { opacity: .8; }
+  .home-friend-skin .home-friend-pack { max-width: 120px; margin: 0 auto; font-size: 10px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-friend-skin.offline .home-friend-pack { color: var(--muted); }
+  .home-friends-more { position: absolute; right: 0; bottom: 18px; pointer-events: auto; font-size: 11px; padding: 3px 10px; border-radius: 999px; opacity: .8; }
+  .home-friends-more:hover { opacity: 1; }
+  @media(max-width: 1480px) { .home-friend-skin[data-position="4"], .home-friend-skin[data-position="5"] { display: none; } }
   @media(max-width: 1090px) { .home-friend-skin[data-position="2"], .home-friend-skin[data-position="3"] { display: none; } }
   .folders { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .folders div { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); cursor: pointer; font-size: 12.5px; }
@@ -2637,6 +2646,7 @@ const SET_BUILD = {
     c.appendChild(sec('Inhalte', '', toggles([
       ['Instanz-Details', 'Spalte rechts mit Spielzeit, Welten und Mods', S.showDetails !== false, (v) => setS({ showDetails: v })],
       ['Online-Freunde als 3D-Skins', 'Zeigt die Minecraft-Figuren deiner Online-Freunde hinter deinem Skin.', S.showFriendsSkins !== false, (v) => setS({ showFriendsSkins: v }).then(() => { if (view === 'home') renderHome(); })],
+      ['Offline-Freunde ausgegraut zeigen', 'Freie Plätze neben deinem Skin mit Freunden füllen, die gerade nicht online sind.', S.showOfflineFriends !== false, (v) => setS({ showOfflineFriends: v }).then(() => { if (view === 'home') renderHome(); })],
       ['Instanz-Karten', 'Alle Instanzen als Karten unter dem Spielen-Knopf', S.showCards !== false, (v) => setS({ showCards: v })],
     ])));
   },

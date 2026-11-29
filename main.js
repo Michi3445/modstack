@@ -271,7 +271,7 @@ function loaderList(inst) {
 function appSettings() { try { return readJson(settingsFile()); } catch { return {}; } }
 function friendPresenceOptions() {
   const settings = appSettings();
-  return { online: settings.friendsOnline === true, pack: settings.friendsPlaying === true };
+  return { online: settings.friendsOnline !== false, pack: settings.friendsPlaying !== false };
 }
 
 function runningModstackInstances() {

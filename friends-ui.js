@@ -254,8 +254,8 @@ function mountMessenger(panel, body, account, notice, button, act) {
   for (const [text, hint, on, update] of [
     ['Ton', 'Bei neuen Nachrichten und Anfragen', S.friendsSound !== false, (v) => setS({ friendsSound: v })],
     ['Pop-up', 'Benachrichtigungen anzeigen', S.friendsPopup !== false, (v) => setS({ friendsPopup: v })],
-    ['Online anzeigen', 'Nur für bestätigte Freunde', S.friendsOnline === true, (v) => changePresence('friendsOnline', v)],
-    ['Modpack im Status', 'Bei sichtbarem Online-Status', S.friendsPlaying === true, (v) => changePresence('friendsPlaying', v)],
+    ['Online anzeigen', 'Nur für bestätigte Freunde', S.friendsOnline !== false, (v) => changePresence('friendsOnline', v)],
+    ['Modpack im Status', 'Bei sichtbarem Online-Status', S.friendsPlaying !== false, (v) => changePresence('friendsPlaying', v)],
   ]) {
     const label = document.createElement('label');
     const input = document.createElement('input');
@@ -276,10 +276,10 @@ function mountMessenger(panel, body, account, notice, button, act) {
       catch { input.checked = !input.checked; }
       finally {
         input.disabled = false;
-        packSwitch.disabled = S.friendsOnline !== true;
+        packSwitch.disabled = S.friendsOnline === false;
       }
     };
-    if (text === 'Modpack im Status') { packSwitch = input; input.disabled = S.friendsOnline !== true; }
+    if (text === 'Modpack im Status') { packSwitch = input; input.disabled = S.friendsOnline === false; }
     label.append(input, textWrap, pill);
     prefs.append(label);
   }
