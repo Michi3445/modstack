@@ -26,7 +26,14 @@ function checkedPack(pack) {
       manual.some((name) => typeof name !== 'string' || !name.length || name.length > 200 || /[\\/:]/.test(name))) {
     throw new Error('Das gemeinsame Pack enthält ungültige oder zu viele Dateien.');
   }
-  return { ...pack, entries: Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b, 'en'))), manual };
+  const out = { ...pack, entries: Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b, 'en'))), manual };
+  // Pack-Bild: Modrinth-Link, kleines JPEG oder gezeichnetes Motiv; alles andere wird verworfen
+  if (!(typeof out.icon === 'string' && out.icon.length <= 20000 &&
+      (/^https:\/\/cdn\.modrinth\.com\/[^"'\s]{1,280}$/.test(out.icon) || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(out.icon)))) delete out.icon;
+  if (!(out.iconGen && typeof out.iconGen.i === 'string' && /^[\w-]{1,20}$/.test(out.iconGen.i) && /^[\w#-]{0,20}$/.test(String(out.iconGen.p || '')))) delete out.iconGen;
+  else out.iconGen = { i: out.iconGen.i, p: String(out.iconGen.p || '') };
+  if (out.icon) delete out.iconGen;
+  return out;
 }
 
 // Änderungen eines Mitglieds: Name und optionale Einstellungen bleiben wie beim Besitzer,
@@ -37,7 +44,9 @@ function memberDraft(draft, previous, ref) {
   for (const [id, entry] of Object.entries(previous.entries)) {
     if (entry.optional && !entries[id] && !(ref.optional || []).includes(id)) entries[id] = entry;
   }
-  return { ...draft, name: previous.name, entries };
+  const picture = previous.icon ? { icon: previous.icon } : previous.iconGen ? { iconGen: previous.iconGen } : {};
+  const { icon, iconGen, ...rest } = draft;
+  return { ...rest, ...picture, name: previous.name, entries };
 }
 
 function releaseNote(before, after) {
@@ -64,6 +73,16 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     ...pack, at: STAMP,
     entries: Object.fromEntries(Object.entries(pack.entries).map(([projectId, entry], i) => ['e' + i, { projectId, ...entry }])),
   });
+  // Ältere Firebase-Regeln kennen das Pack-Bild noch nicht: dann ohne Bild speichern statt ganz zu scheitern
+  async function putPack(key, pack, headers) {
+    try { await db(packPath(key), { method: 'PUT', headers, value: wirePack(pack) }); return pack; }
+    catch (error) {
+      if (!pack.icon && !pack.iconGen) throw error;
+      const { icon, iconGen, ...plain } = pack;
+      await db(packPath(key), { method: 'PUT', headers, value: wirePack(plain) });
+      return plain;
+    }
+  }
   const auth = () => {
     if (!enabled()) throw new Error('Pack-Synchronisierung ist in den Optionen ausgeschaltet.');
     const account = uid();
@@ -100,7 +119,7 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     const key = 's-' + randomBytes(16).toString('hex');
     const draft = await local.manifest(id, optional);
     const pack = checkedPack({ ...draft, owner: account, chat, revision: 1, summary: 'Gemeinsames Pack erstellt' });
-    await db(packPath(key), { method: 'PUT', value: wirePack(pack) });
+    await putPack(key, pack);
     local.bind(id, { packId: key, chat, revision: 1, account, role: 'owner', optional: optional || [], managed: Object.keys(pack.entries) }, pack.loaderVersion);
     await sendCard(key, pack);
     return summaryFor(key, pack);
@@ -131,6 +150,7 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     if (value.chat !== ref.chat) throw new Error('Die Verknüpfung stimmt nicht mit dem Chat überein.');
     const role = value.owner === account ? 'owner' : 'member';
     if (ref.role !== role) local.bind(id, { ...ref, role });
+    local.fillIcons(id).catch(() => {});
     return { ...summaryFor(ref.packId, value), ...local.diff(id, value, optional ?? ref.optional), current: ref.revision };
   });
 
@@ -153,13 +173,14 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
     const next = checkedPack({ ...draft, owner: transfer || previous.owner, chat: previous.chat, revision: previous.revision + 1 });
     const changed = transfer || JSON.stringify(previous.entries) !== JSON.stringify(next.entries) ||
       JSON.stringify(previous.manual) !== JSON.stringify(next.manual) ||
-      ['name', 'mc', 'loader', 'loaderVersion'].some((field) => previous[field] !== next[field]);
+      ['name', 'mc', 'loader', 'loaderVersion', 'icon'].some((field) => previous[field] !== next[field]) ||
+      JSON.stringify(previous.iconGen || null) !== JSON.stringify(next.iconGen || null);
     if (!changed) {
       if (announce) await sendCard(ref.packId, previous);
       return summaryFor(ref.packId, previous);
     }
     next.summary = transfer ? 'Pack-Besitz wurde übertragen' : releaseNote(previous, next);
-    await db(packPath(ref.packId), { method: 'PUT', headers: { 'If-Match': etag }, value: wirePack(next) });
+    await putPack(ref.packId, next, { 'If-Match': etag });
     local.bind(id, { ...ref, revision: next.revision, role: transfer || !isOwner ? 'member' : 'owner',
       optional: optional ?? ref.optional, managed: Object.keys(next.entries) }, next.loaderVersion);
     await sendCard(ref.packId, next);
@@ -179,3 +200,4 @@ module.exports = function registerSync({ handle, db, uid, chatId, readLinks, sen
   });
 };
 module.exports.memberDraft = memberDraft;
+module.exports.checkedPack = checkedPack;

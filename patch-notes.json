@@ -1,9 +1,9 @@
 {
-  "version": "1.32.1",
+  "version": "1.32.2",
   "changes": [
     {
-      "title": "Fehler behoben",
-      "text": "In 1.32.0 blieben die Tabs Mods, Ressourcenpakete und Shader sowie die Modpack-Suche leer. Sie funktionieren wieder."
+      "title": "Gemeinsame Packs mit Bildern",
+      "text": "Wer einem gemeinsamen Pack beitritt, bekommt jetzt auch die Mod-Bilder und das Bild des Modpacks. Bei schon verbundenen Packs werden fehlende Mod-Bilder automatisch nachgeladen."
     }
   ]
 }

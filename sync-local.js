@@ -3,7 +3,7 @@ const path = require('node:path');
 const MOD_ID = /^[A-Za-z0-9]{4,32}$/;
 
 module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, newInstId, saveNewInst, instanceWork,
-  kindOf, entryPath, resolveLoaderVersion, fetchVersion, download, history, backups }) {
+  kindOf, entryPath, resolveLoaderVersion, fetchVersion, download, history, backups, fetchIcons = async () => ({}), packIcon = () => ({}) }) {
   function read(id) {
     if (typeof id !== 'string' || id === '.' || id === '..' || /[\\/:]/.test(id)) throw new Error('Ungültige Instanz.');
     const inst = readInst(id);
@@ -34,7 +34,7 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
     }
     const loaderVersion = await resolveLoaderVersion(inst);
     if (!loaderVersion) throw new Error('Die Loader-Version des Packs konnte nicht ermittelt werden.');
-    return { name: inst.name.slice(0, 80), mc: inst.mc, loader: inst.loader, loaderVersion,
+    return { name: inst.name.slice(0, 80), mc: inst.mc, loader: inst.loader, loaderVersion, ...packIcon(inst),
       entries: Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b, 'en'))), manual: manual.sort() };
   }
   function wanted(pack, optional) {
@@ -109,7 +109,7 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
     try {
       const selected = wanted(pack, optional);
       const files = await stageFiles(stage, selected, pack);
-      const inst = { id, name: pack.name, ...platform(pack), mods: files.map((file) => file.next),
+      const inst = { id, name: pack.name, ...platform(pack), ...picture(pack), mods: files.map((file) => file.next),
         created: new Date().toISOString(), source: 'shared', sync: ref(key, pack, account, optional) };
       const paths = new Set();
       for (const file of files) {
@@ -124,7 +124,8 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
         fs.renameSync(file.file, target);
       }
       saveNewInst(inst);
-      return inst;
+      await fillIcons(id).catch(() => {});
+      return read(id);
     } finally { fs.rmSync(stage, { recursive: true, force: true }); }
   }
   function apply(id, key, pack, account, optional) {
@@ -134,6 +135,7 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
       if (initial.sync?.packId !== key || initial.sync.account !== account) throw new Error('Verknüpfung wurde geändert.');
       const before = plan(initial, pack, optional);
       if (!before.changes.length && !before.remove.length && !before.platform) {
+        setPicture(id, pack);
         return bind(id, ref(key, pack, account, optional));
       }
       const stage = fs.mkdtempSync(path.join(instDir(id), '.sync-'));
@@ -149,6 +151,8 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
           changes.push({ old: item.old, staged: files[index].file, next: files[index].next });
         }
         history.replaceMany(inst, changes, { ...platform(pack), sync: ref(key, pack, account, optional) });
+        setPicture(id, pack);
+        await fillIcons(id).catch(() => {});
         return read(id);
       } finally { fs.rmSync(stage, { recursive: true, force: true }); }
     });
@@ -156,5 +160,36 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
   function diffFor(data) {
     return [data.changes.map((item) => [item.id, item.old?.file, item.old?.versionId, !!item.old?.disabled]), data.remove.map((item) => item.file)];
   }
-  return { read, bind, manifest, diff, join, apply };
+  // Pack-Bild vom gemeinsamen Pack übernehmen
+  function picture(pack) {
+    if (pack.icon) return { icon: pack.icon };
+    if (pack.iconGen) return { iconGen: { i: pack.iconGen.i, p: pack.iconGen.p || '' } };
+    return {};
+  }
+  function setPicture(id, pack) {
+    const pic = picture(pack);
+    if (!pic.icon && !pic.iconGen) return;
+    const inst = read(id);
+    if (pic.icon === inst.icon && JSON.stringify(pic.iconGen) === JSON.stringify(inst.iconGen)) return;
+    delete inst.icon; delete inst.iconGen;
+    Object.assign(inst, pic);
+    saveInst(inst);
+  }
+  // Fehlende Mod-Bilder von Modrinth nachladen (z. B. bei Packs, die vor 1.32.2 geteilt wurden)
+  const iconTried = new Set();
+  async function fillIcons(id) {
+    const missing = read(id).mods.filter((m) => !m.icon && typeof m.projectId === 'string' && MOD_ID.test(m.projectId) && !iconTried.has(m.projectId));
+    if (!missing.length) return false;
+    const ids = [...new Set(missing.map((m) => m.projectId))];
+    ids.forEach((pid) => iconTried.add(pid));
+    const icons = await fetchIcons(ids);
+    return instanceWork(id, () => {
+      const inst = read(id);
+      let changed = false;
+      for (const m of inst.mods) if (!m.icon && icons[m.projectId]) { m.icon = icons[m.projectId]; changed = true; }
+      if (changed) saveInst(inst);
+      return changed;
+    });
+  }
+  return { read, bind, manifest, diff, join, apply, fillIcons };
 };

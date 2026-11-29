@@ -359,6 +359,30 @@ const syncLocal = require('./sync-local')({
   readInst, saveInst, instDir, instRoot, newInstId, saveNewInst, instanceWork, kindOf, entryPath,
   resolveLoaderVersion, fetchVersion: (id) => getJson(`${MR}/version/${encodeURIComponent(id)}`),
   download: downloadModrinth, history, backups,
+  // Mod-Bilder: Modrinth-Projekte gesammelt abfragen (bis 100 pro Anfrage)
+  fetchIcons: async (ids) => {
+    const out = {};
+    for (let i = 0; i < ids.length; i += 100) {
+      for (const p of await getJson(`${MR}/projects?ids=${encodeURIComponent(JSON.stringify(ids.slice(i, i + 100)))}`)) {
+        if (typeof p.icon_url === 'string' && /^https:\/\/cdn\.modrinth\.com\//.test(p.icon_url)) out[p.id] = p.icon_url;
+      }
+    }
+    return out;
+  },
+  // Pack-Bild fürs gemeinsame Pack: Modrinth-Link, verkleinertes eigenes Bild oder gezeichnetes Motiv
+  packIcon: (inst) => {
+    if (inst.icon && /^https:\/\/cdn\.modrinth\.com\//.test(inst.icon) && inst.icon.length < 300) return { icon: inst.icon };
+    if (inst.icon && inst.icon.startsWith('data:image')) {
+      for (const [px, q] of [[96, 80], [64, 75], [48, 70]]) {
+        try {
+          const data = 'data:image/jpeg;base64,' + nativeImage.createFromDataURL(inst.icon).resize({ width: px, height: px, quality: 'best' }).toJPEG(q).toString('base64');
+          if (data.length <= 20000) return { icon: data };
+        } catch { break; }
+      }
+    }
+    if (inst.iconGen && typeof inst.iconGen.i === 'string') return { iconGen: { i: inst.iconGen.i.slice(0, 20), p: String(inst.iconGen.p || '').slice(0, 20) } };
+    return {};
+  },
 });
 require('./friends')(ipcMain, app.getPath('userData'), readMinecraftAccount, buildShareCode, notifyFriendChat,
   friendPresenceOptions, runningModstackPack, { local: syncLocal, enabled: () => appSettings().packSync !== false, screenshots: () => appSettings().screenshotsEnabled !== false });
