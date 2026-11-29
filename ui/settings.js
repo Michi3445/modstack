@@ -170,9 +170,9 @@ function applySettings() {
 }
 async function setS(patch) { S = await call('settings:set', patch); applySettings(); renderSettingsBody(); if (view === 'home' && ('playerName' in patch || 'showSkin' in patch || 'nameTag' in patch || 'showCape' in patch || 'animations' in patch || 'room' in patch || 'showDetails' in patch || 'roomStyle' in patch || 'showCards' in patch || 'skinActions' in patch)) renderHome(); }
 
-let setSec = 'look', setQuery = '';
+let setSec = 'design', setQuery = '';
 const SET_GROUPS = [
-  ['Modstack', [['general', 'Allgemein'], ['look', 'Darstellung'], ['ui', 'Oberfläche'], ['home', 'Startseite']]],
+  ['Modstack', [['general', 'Allgemein'], ['design', 'Oberfläche & Design']]],
   ['Minecraft', [['defaults', 'Modpack-Standards'], ['play', 'Spielstart'], ['keybinds', 'Tastenbelegung']]],
   ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['about', 'Über Modstack']]],
 ];
@@ -184,6 +184,7 @@ function selectSetting(key) {
 }
 function openSettings(section) {
   if (document.querySelector('dialog[open]')) return;
+  if (['look', 'ui', 'home'].includes(section)) section = 'design'; // alte Namen
   if (SECS.some(([key]) => key === section)) { setSec = section; setQuery = ''; }
   const nav = $('#snav'); nav.innerHTML = '';
   const q = document.createElement('input'); q.type = 'search'; q.className = 'setsearch'; q.placeholder = 'Einstellungen suchen'; q.value = setQuery;
@@ -252,8 +253,28 @@ const saveQuiet = (patch) => call('settings:set', patch).then((s) => { S = s; re
 const dot = (bg, extra) => Object.assign(document.createElement('span'), { className: 'sw-dot', style: `background:${bg};${extra || ''}` });
 const fmtBytes = (b) => b > 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b > 1048576 ? (b / 1048576).toFixed(0) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
-const SET_BUILD = {
-  look(c) {
+
+// ---------- Oberfläche & Design ----------
+const designOpen = new Set(['theme']);
+const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
+  'railLabels', 'showBadges', 'showSkin', 'skinActions', 'nameTag', 'showCape', 'room', 'roomStyle', 'showDetails', 'showCards', 'showFriendsSkins', 'showOfflineFriends'];
+async function resetDesign() {
+  if (!await ask({ title: 'Design zurücksetzen?', text: 'Farben, Hintergrund, Schrift, Größe, Startseite und 3D-Figur gehen auf Standard. Alles andere bleibt.', okText: 'Zurücksetzen' })) return;
+  await setS(Object.fromEntries(DESIGN_KEYS.map((key) => [key, undefined])));
+  call('win:zoomSet', 1, true).catch(() => {});
+  if (view === 'home') renderHome();
+  toast('Design zurückgesetzt');
+}
+// Mini-Vorschau der App: nutzt dieselben Farben und Schrift, ändert sich also sofort mit
+function designPreview() {
+  const box = document.createElement('div'); box.className = 'design-preview'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '<div class="dp-bar"><i></i><span>Modstack</span></div><div class="dp-main"><div class="dp-side"><b></b><b></b><b></b></div>' +
+    '<div class="dp-body"><div class="dp-card"><span class="dp-icon"></span><div><strong>Mein Modpack</strong><small>1.21.1 · Fabric · 42 Mods</small></div><button class="primary" type="button" tabindex="-1">Spielen</button></div>' +
+    '<div class="dp-card"><span class="dp-icon alt"></span><div><strong>Sodium</strong><small>Schneller rendern</small></div><button class="ghost" type="button" tabindex="-1">Details</button></div></div></div>';
+  return box;
+}
+const DESIGN_PARTS = [
+  ['theme', 'Thema', 'Fertige Looks mit einem Klick', (c) => {
     const th = document.createElement('div'); th.className = 'themes';
     for (const [k, [label, set]] of Object.entries(THEMES)) {
       const a = accentOf(set.accent), b = BASES[set.base][1];
@@ -264,7 +285,8 @@ const SET_BUILD = {
       th.appendChild(d);
     }
     c.appendChild(sec('Themen', 'Stellt Farben, Hintergrund und 3D-Raum mit einem Klick passend ein. Danach kannst du alles einzeln anpassen.', th));
-    c.appendChild(sec('Extras', '', toggles([['Weihnachts-Lichterkette', 'Blinkende Lichter unter der Titelleiste', !!S.xmas, (v) => setS({ xmas: v })]])));
+  }],
+  ['colors', 'Farben & Hintergrund', 'Akzentfarbe, Grundfarbe, Hintergrund-Effekt, Glas', (c) => {
     const curA = S.accent || 'neon';
     c.appendChild(sec('Farbverlauf', 'Verlauf für Knöpfe, Markierungen und Hintergrund-Effekte.',
       optRow(curA, Object.entries(GRADS).map(([k, v]) => [k, v[0]]), (k) => setS({ accent: k }), (k) => dot(`linear-gradient(135deg, ${GRADS[k][1]}, ${GRADS[k][2]})`))));
@@ -290,46 +312,76 @@ const SET_BUILD = {
     fxBox.appendChild(sl);
     c.appendChild(sec('Hintergrund-Effekt', 'Animierter Hintergrund hinter der ganzen App, in deinen Akzentfarben.', fxBox));
     c.appendChild(sec('Glas', '', toggles([['Glas-Effekt', 'Leisten, Karten und Fenster sind durchscheinend', S.glass !== false, (v) => setS({ glass: v })]])));
-  },
-  ui(c) {
+  }],
+  ['text', 'Schrift & Größe', 'Schriftart, Schriftgröße, Größe der Oberfläche', (c) => {
     c.appendChild(sec('Schrift', 'Schriftart in der ganzen App.',
       optRow(S.font || 'system', Object.entries(FONTS).map(([k, v]) => [k, v[0]]), (k) => setS({ font: k }), (k) => Object.assign(document.createElement('b'), { textContent: 'Aa', style: `font-family:${FONTS[k][1]}` }))));
     const g = document.createElement('div');
     g.appendChild(slider('Schriftgröße', 11, 16, 0.5, S.fontSize ?? 13, (v) => v + ' px', (v) => document.documentElement.style.setProperty('--fs', v + 'px'), (v) => saveQuiet({ fontSize: v })));
     g.appendChild(slider('Oberfläche', 80, 140, 5, Math.round((S.uiScale ?? 1) * 100), (v) => v + ' %', null, (v) => { call('win:zoomSet', v / 100); saveQuiet({ uiScale: v / 100 }); }));
     c.appendChild(sec('Größe', 'Schrift und gesamte Oberfläche vergrößern oder verkleinern.', g));
-    c.appendChild(sec('Verhalten', '', toggles([
+  }],
+  ['start', 'Startseite', 'Was beim Öffnen erscheint und was die Startseite zeigt', (c) => {
+    c.appendChild(sec('Startansicht', 'Was beim Öffnen von Modstack angezeigt wird.',
+      optRow(S.startView || 'home', [['home', 'Start'], ['inst', 'Instanzen'], ['packs', 'Modpacks']], (k) => setS({ startView: k }))));
+    c.appendChild(sec('Inhalte', '', toggles([
+      ['Instanz-Details', 'Spalte rechts mit Spielzeit, Welten und Mods', S.showDetails !== false, (v) => setS({ showDetails: v })],
+      ['Instanz-Karten', 'Alle Instanzen als Karten unter dem Spielen-Knopf', S.showCards !== false, (v) => setS({ showCards: v })],
+    ])));
+  }],
+  ['figure', 'Spielfigur & 3D-Raum', 'Dein Skin, Namensschild, Raum und Animationen', (c) => {
+    c.appendChild(sec('Spielfigur', '', toggles([
+      ['Skin anzeigen', 'Deine Spielfigur in 3D', S.showSkin !== false, (v) => setS({ showSkin: v })],
+      ['Zufällige Aktionen', 'Kopf kratzen, winken, strecken und mehr', S.skinActions !== false, (v) => setS({ skinActions: v })],
+      ['Namensschild', 'Name über dem Kopf', S.nameTag !== false, (v) => setS({ nameTag: v })],
+      ['Umhang', 'Falls dein Konto einen hat', S.showCape !== false, (v) => setS({ showCape: v })],
       ['Animationen', 'Übergänge, bewegte Hintergründe, Skin-Animationen', S.animations !== false, (v) => setS({ animations: v })],
+    ])));
+    c.appendChild(sec('3D-Raum', 'Szene hinter deiner Spielfigur. Auch direkt auf der Startseite oben rechts umschaltbar.',
+      optRow(roomStyle(), Object.entries(ROOMS), (k) => setS({ roomStyle: k, room: true }))));
+  }],
+  ['friends', 'Freunde auf der Startseite', 'Online- und Offline-Freunde neben deinem Skin', (c) => {
+    c.appendChild(sec('Freunde', '', toggles([
+      ['Online-Freunde als 3D-Skins', 'Zeigt die Minecraft-Figuren deiner Online-Freunde hinter deinem Skin.', S.showFriendsSkins !== false, (v) => setS({ showFriendsSkins: v }).then(() => { if (view === 'home') renderHome(); })],
+      ['Offline-Freunde ausgegraut zeigen', 'Freie Plätze neben deinem Skin mit Freunden füllen, die gerade nicht online sind.', S.showOfflineFriends !== false, (v) => setS({ showOfflineFriends: v }).then(() => { if (view === 'home') renderHome(); })],
+    ])));
+  }],
+  ['lists', 'Listen & Bedienung', 'Kompakte Listen, Instanz-Bilder, Seitenleiste, Zähler', (c) => {
+    c.appendChild(sec('Bedienung', '', toggles([
       ['Kompakte Listen', 'Mehr Einträge auf einmal sehen', !!S.compact, (v) => setS({ compact: v })],
       ['Automatische Instanz-Bilder', 'Instanzen ohne eigenes Bild bekommen ein gezeichnetes Motiv', S.autoIcons !== false, (v) => setS({ autoIcons: v }).then(() => { renderList(); renderHead(); if (view === 'home') renderHome(); })],
       ['Beschriftung in der Seitenleiste', 'Text unter den Symbolen links', S.railLabels !== false, (v) => setS({ railLabels: v })],
       ['Update-Zähler anzeigen', 'Zahl der Updates an Instanzen und in der Seitenleiste', S.showBadges !== false, (v) => setS({ showBadges: v }).then(refreshUpdBadges)],
       ['Vor dem Löschen nachfragen', 'Bei Mods und Instanzen', S.confirmDelete !== false, (v) => setS({ confirmDelete: v })],
     ])));
-  },
-  home(c) {
-    c.appendChild(sec('Spielfigur', '', toggles([
-      ['Skin anzeigen', 'Deine Spielfigur in 3D', S.showSkin !== false, (v) => setS({ showSkin: v })],
-      ['Zufällige Aktionen', 'Kopf kratzen, winken, strecken und mehr', S.skinActions !== false, (v) => setS({ skinActions: v })],
-      ['Namensschild', 'Name über dem Kopf', S.nameTag !== false, (v) => setS({ nameTag: v })],
-      ['Umhang', 'Falls dein Konto einen hat', S.showCape !== false, (v) => setS({ showCape: v })],
-    ])));
-    c.appendChild(sec('3D-Raum', 'Szene hinter deiner Spielfigur. Auch direkt auf der Startseite oben rechts umschaltbar.',
-      optRow(roomStyle(), Object.entries(ROOMS), (k) => setS({ roomStyle: k, room: true }))));
-    c.appendChild(sec('Inhalte', '', toggles([
-      ['Instanz-Details', 'Spalte rechts mit Spielzeit, Welten und Mods', S.showDetails !== false, (v) => setS({ showDetails: v })],
-      ['Online-Freunde als 3D-Skins', 'Zeigt die Minecraft-Figuren deiner Online-Freunde hinter deinem Skin.', S.showFriendsSkins !== false, (v) => setS({ showFriendsSkins: v }).then(() => { if (view === 'home') renderHome(); })],
-      ['Offline-Freunde ausgegraut zeigen', 'Freie Plätze neben deinem Skin mit Freunden füllen, die gerade nicht online sind.', S.showOfflineFriends !== false, (v) => setS({ showOfflineFriends: v }).then(() => { if (view === 'home') renderHome(); })],
-      ['Instanz-Karten', 'Alle Instanzen als Karten unter dem Spielen-Knopf', S.showCards !== false, (v) => setS({ showCards: v })],
-    ])));
+  }],
+  ['extras', 'Extras', 'Weihnachts-Lichterkette', (c) => {
+    c.appendChild(sec('Extras', '', toggles([['Weihnachts-Lichterkette', 'Blinkende Lichter unter der Titelleiste', !!S.xmas, (v) => setS({ xmas: v })]])));
+  }],
+];
+
+const SET_BUILD = {
+  // Alles rund ums Aussehen auf einer Seite, in aufklappbaren Abschnitten
+  design(c, flat) {
+    if (!flat) c.append(designPreview(), btns([['Design auf Standard zurücksetzen', resetDesign]]));
+    for (const [key, title, hint, build] of DESIGN_PARTS) {
+      if (flat) { build(c); continue; }
+      const fold = document.createElement('details'); fold.className = 'set-fold'; fold.open = designOpen.has(key);
+      fold.ontoggle = () => { if (fold.open) designOpen.add(key); else designOpen.delete(key); };
+      const summary = document.createElement('summary');
+      const name = document.createElement('b'); name.textContent = title;
+      const small = document.createElement('small'); small.textContent = hint;
+      summary.append(name, small);
+      fold.append(summary);
+      build(fold);
+      c.append(fold);
+    }
   },
   general(c) {
     const inp = document.createElement('input'); inp.style.width = '320px'; inp.placeholder = account ? account.name + ' (aus dem Launcher)' : 'Spielername';
     inp.value = S.playerName || ''; inp.spellcheck = false;
     inp.onchange = () => setS({ playerName: inp.value.trim() });
     c.appendChild(sec('Spielername', account ? 'Wird automatisch aus dem Minecraft-Launcher gelesen. Nur ausfüllen, wenn ein anderer Name angezeigt werden soll.' : 'Kein Konto im Minecraft-Launcher gefunden. Trag deinen Namen ein, um deinen Skin zu sehen.', inp));
-    c.appendChild(sec('Startansicht', 'Was beim Öffnen von Modstack angezeigt wird.',
-      optRow(S.startView || 'home', [['home', 'Start'], ['inst', 'Instanzen'], ['packs', 'Modpacks']], (k) => setS({ startView: k }))));
   },
   updates(c) {
     const info = appUpdateInfo;

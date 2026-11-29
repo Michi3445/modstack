@@ -1,13 +1,17 @@
 {
-  "version": "1.27.3",
+  "version": "1.28.0",
   "changes": [
     {
-      "title": "Schneller und sparsamer",
-      "text": "Modstack startet schneller, lädt Mod-Updates und Abhängigkeiten gleichzeitig statt nacheinander und merkt sich Suchen und Mod-Seiten für ein paar Minuten, sodass Zurückspringen sofort geht."
+      "title": "Oberfläche & Design an einem Ort",
+      "text": "Alle Einstellungen zum Aussehen stehen jetzt unter Optionen → Oberfläche & Design, in aufklappbaren Abschnitten: Thema, Farben & Hintergrund, Schrift & Größe, Startseite, Spielfigur & 3D-Raum, Freunde auf der Startseite, Listen & Bedienung und Extras."
     },
     {
-      "title": "Weniger Last im Hintergrund",
-      "text": "Die Prüfung, ob Minecraft läuft, ist deutlich leichter. Die 3D-Figuren auf der Startseite werden sparsamer gezeichnet, besonders wenn Modstack nicht im Vordergrund ist. Das schont Prozessor, Grafikkarte und Akku."
+      "title": "Live-Vorschau und Zurücksetzen",
+      "text": "Oben zeigt eine kleine Vorschau sofort, wie Farben, Schrift und Größe wirken. Mit „Design auf Standard zurücksetzen“ geht nur das Aussehen zurück, alles andere bleibt."
+    },
+    {
+      "title": "Ruhigeres Aussehen",
+      "text": "Knöpfe, Karten, Listen und Fenster haben jetzt überall die gleichen Rundungen."
     }
   ]
 }
