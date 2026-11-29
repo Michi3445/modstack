@@ -1790,7 +1790,8 @@ ipcMain.handle('win:zoom', (d) => {
   return true;
 });
 ipcMain.handle('win:overlay', ({ color }) => {
-  if (/^#[0-9a-f]{6}$/i.test(color || '') && win.setTitleBarOverlay) win.setTitleBarOverlay({ color, symbolColor: '#c9ced8', height: 36 });
+  if (startLook === 'transparent' || !win.setTitleBarOverlay) return true;
+  if (/^#[0-9a-f]{6}$/i.test(color || '')) win.setTitleBarOverlay({ color: startLook === 'acrylic' ? '#00000000' : color, symbolColor: '#c9ced8', height: 36 });
   return true;
 });
 ipcMain.handle('win:fullscreen', () => { win.setFullScreen(!win.isFullScreen()); return true; });
@@ -1844,17 +1845,35 @@ ipcMain.handle('win:closeDecision', (choice) => {
   else if (choice === 'background') hideForPlaytime('closing');
 });
 
+// Durchsichtiges Fenster (nur mit Liquid Glass): Windows 11 bekommt echtes Acryl mit Systemrahmen,
+// Windows 10 ein rahmenloses, durchsichtiges Fenster mit eigenen Knöpfen und runden Ecken.
+function windowLook(settings = appSettings()) {
+  const wanted = process.platform === 'win32' && settings.windowTransparent === true && settings.glass !== false && settings.glassStyle === 'liquid';
+  if (!wanted) return 'native';
+  const build = Number(require('os').release().split('.')[2]) || 0;
+  return build >= 22621 ? 'acrylic' : 'transparent';
+}
+const startLook = windowLook();
+ipcMain.handle('win:look', () => startLook);
+ipcMain.handle('win:minimize', () => { win.minimize(); return true; });
+ipcMain.handle('win:maximize', () => { if (win.isMaximized()) win.unmaximize(); else win.maximize(); return win.isMaximized(); });
+ipcMain.handle('win:close', () => { win.close(); return true; });
+ipcMain.handle('app:relaunch', () => { app.relaunch(); app.quit(); return true; });
+
 function createWindow() {
+  const look = startLook;
   win = new BrowserWindow({
     show: process.env.MODSTACK_UPDATE_VERIFY_ONLY !== '1',
     width: 1180,
     height: 760,
     minWidth: 860,
     minHeight: 560,
-    backgroundColor: '#14161b',
+    backgroundColor: look === 'native' ? '#14161b' : '#00000000',
     icon: appIcon,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#101216', symbolColor: '#c9ced8', height: 36 },
+    ...(look === 'transparent'
+      ? { frame: false, transparent: true, resizable: true }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#101216', symbolColor: '#c9ced8', height: 36 } }),
+    ...(look === 'acrylic' ? { backgroundMaterial: 'acrylic' } : {}),
     autoHideMenuBar: true,
     webPreferences: {
       autoplayPolicy: 'no-user-gesture-required',

@@ -806,3 +806,16 @@
   body.liquid #snav button { background: transparent; border: 0; box-shadow: none; border-radius: var(--r-s); }
   body.liquid #snav button:hover, body.liquid #snav button[aria-current="page"] { background: rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
   body.liquid .mod-title-button { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+  /* Durchsichtiges Fenster (Liquid Glass): Windows 11 Acryl oder Windows 10 rahmenlos mit runden Ecken */
+  html:has(body[data-look="acrylic"]), html:has(body[data-look="transparent"]) { background: transparent; }
+  body[data-look="acrylic"] { background: color-mix(in srgb, var(--bg1) 28%, transparent); }
+  body[data-look="transparent"] { background: color-mix(in srgb, var(--bg1) 58%, transparent); border-radius: 16px; border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
+  body[data-look="transparent"].maxed { border-radius: 0; border-color: transparent; }
+  body[data-look="acrylic"] #bg, body[data-look="transparent"] #bg { opacity: .45 !important; border-radius: inherit; }
+  body[data-look="transparent"] #titlebar { padding-right: 0; border-radius: 16px 16px 0 0; }
+  .wctl { margin-left: auto; display: flex; height: 100%; -webkit-app-region: no-drag; }
+  .wctl button { width: 46px; height: 100%; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--muted); }
+  .wctl button:hover { background: rgba(255,255,255,.1) !important; color: var(--text); }
+  .wctl .wc-close:hover { background: #e81123 !important; color: #fff; }
+  body[data-look="transparent"]:not(.maxed) .wctl .wc-close { border-top-right-radius: 15px !important; }

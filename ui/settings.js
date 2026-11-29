@@ -148,6 +148,23 @@ async function renderBg() {
 }
 
 let lastBgKey = '';
+// Fensterart vom Hauptprozess: 'native', 'acrylic' (Windows 11) oder 'transparent' (rahmenlos, eigene Knöpfe)
+async function setupWindowLook() {
+  const look = await call('win:look', undefined, true).catch(() => 'native');
+  document.body.dataset.look = look;
+  if (look !== 'transparent' || $('#titlebar .wctl')) return;
+  const box = document.createElement('div'); box.className = 'wctl';
+  const icons = { min: '<path d="M2 6h8"/>', max: '<rect x="2" y="2" width="8" height="8" rx="1.5"/>', close: '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/>' };
+  for (const [key, label, action] of [['min', 'Minimieren', 'win:minimize'], ['max', 'Maximieren', 'win:maximize'], ['close', 'Schließen', 'win:close']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wc-' + key; b.title = label; b.setAttribute('aria-label', label);
+    b.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">' + icons[key] + '</svg>';
+    b.onclick = async () => { const r = await call(action, undefined, true).catch(() => null); if (key === 'max') document.body.classList.toggle('maxed', !!r); };
+    box.append(b);
+  }
+  $('#titlebar').append(box);
+  $('#titlebar').ondblclick = (e) => { if (!e.target.closest('button, #menubar')) box.querySelector('.wc-max').click(); };
+}
+
 // SVG-Filter für die Lichtbrechung von Liquid Glass (wird über backdrop-filter benutzt)
 function ensureLiquidFilter() {
   if (document.getElementById('liquidRefract')) return;
@@ -272,7 +289,7 @@ const fmtBytes = (b) => b > 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b
 
 // ---------- Oberfläche & Design ----------
 const designOpen = new Set(['theme']);
-const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'glassStyle', 'liquidRefract', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
+const DESIGN_KEYS = ['accent', 'base', 'fx', 'fxStrength', 'bgBlur', 'glass', 'glassStyle', 'liquidRefract', 'windowTransparent', 'xmas', 'font', 'fontSize', 'uiScale', 'animations', 'compact', 'autoIcons',
   'railLabels', 'showBadges', 'showSkin', 'skinActions', 'nameTag', 'showCape', 'room', 'roomStyle', 'showDetails', 'showCards', 'showFriendsSkins', 'showOfflineFriends'];
 async function resetDesign() {
   if (!await ask({ title: 'Design zurücksetzen?', text: 'Farben, Hintergrund, Schrift, Größe, Startseite und 3D-Figur gehen auf Standard. Alles andere bleibt.', okText: 'Zurücksetzen' })) return;
@@ -331,7 +348,13 @@ const DESIGN_PARTS = [
     const glassBox = document.createElement('div');
     glassBox.appendChild(optRow(glassMode, [['off', 'Aus'], ['classic', 'Glas'], ['liquid', 'Liquid Glass']],
       (k) => setS(k === 'off' ? { glass: false } : { glass: true, glassStyle: k })));
-    if (glassMode === 'liquid') glassBox.appendChild(toggles([['Lichtbrechung', 'Der Hintergrund wirkt durch das Glas leicht verzerrt. Braucht etwas mehr Grafikleistung.', S.liquidRefract !== false, (v) => setS({ liquidRefract: v })]]));
+    if (glassMode === 'liquid') glassBox.appendChild(toggles([
+      ['Lichtbrechung', 'Der Hintergrund wirkt durch das Glas leicht verzerrt. Braucht etwas mehr Grafikleistung.', S.liquidRefract !== false, (v) => setS({ liquidRefract: v })],
+      ['Durchsichtiges Fenster', 'Der Desktop scheint durch Modstack, das Fenster bekommt runde Ecken. Wird nach einem Neustart aktiv.', S.windowTransparent === true, async (v) => {
+        await setS({ windowTransparent: v });
+        if (await ask({ title: 'Modstack neu starten?', text: 'Das Fenster wird erst nach einem Neustart umgestellt.', okText: 'Jetzt neu starten' })) call('app:relaunch');
+      }],
+    ]));
     c.appendChild(sec('Glas', 'Durchsichtige Leisten, Karten und Fenster. Liquid Glass: schwebende Flächen mit Lichtkanten und Lichtbrechung.', glassBox));
   }],
   ['text', 'Schrift & Größe', 'Schriftart, Schriftgröße, Größe der Oberfläche', (c) => {

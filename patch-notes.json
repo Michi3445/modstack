@@ -6,6 +6,10 @@
       "text": "Neuer Glas-Stil unter Optionen → Oberfläche & Design → Farben & Hintergrund: schwebende, sehr durchsichtige Flächen mit hellen Lichtkanten, runden Knöpfen und leichter Lichtbrechung. Am schnellsten über das neue Thema „Liquid Glass“."
     },
     {
+      "title": "Durchsichtiges Fenster mit runden Ecken",
+      "text": "Mit Liquid Glass kannst du unter Glas → „Durchsichtiges Fenster“ den Desktop durch Modstack scheinen lassen. Das Fenster bekommt runde Ecken und eigene Knöpfe zum Minimieren, Maximieren und Schließen. Auf Windows 11 nutzt Modstack dafür den Acryl-Effekt von Windows. Wird nach einem Neustart aktiv."
+    },
+    {
       "title": "Lichtbrechung abschaltbar",
       "text": "Die Verzerrung durch das Glas braucht etwas mehr Grafikleistung. Auf schwächeren PCs kannst du sie ausschalten und behältst den restlichen Liquid-Glass-Look."
     }

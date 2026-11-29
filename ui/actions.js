@@ -297,6 +297,7 @@ async function dropFiles(fileList) {
   ]);
   S = settings || {}; account = acc;
   applySettings();
+  setupWindowLook();
   if (S.uiScale) call('win:zoomSet', S.uiScale, true).catch(() => {});
   markView(S.startView || 'home');
   await load();
