@@ -831,10 +831,6 @@
   .room.meer .water { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0;
     background: repeating-linear-gradient(to bottom, rgba(255,255,255,.05) 0 1px, transparent 1px 7px), linear-gradient(to bottom, color-mix(in srgb, var(--c1) 30%, #04101e), #020812 70%);
     -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); }
-  .room.meer .glint { position: absolute; left: calc(62% + 16px); width: 60px; top: var(--hz, 63%); height: 40%;
-    background: repeating-linear-gradient(to bottom, rgba(255,248,220,.75) 0 2px, transparent 2px 9px); filter: blur(.6px);
-    -webkit-mask-image: linear-gradient(to bottom, #000, transparent), radial-gradient(ellipse 50% 100% at 50% 0, #000, transparent); -webkit-mask-composite: source-in; opacity: .8; }
-  body:not(.noanim) .room.meer .glint { animation: glint 3.2s linear infinite; }
   @keyframes glint { from { background-position: 0 0; } to { background-position: 0 18px; } }
   .room.meer .horizon { position: absolute; left: 0; right: 0; top: var(--hz, 63%); height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--c1) 50%, transparent); }
 
@@ -857,8 +853,6 @@
 
   /* Vulkan: glühender Berg, Lavarisse im Boden, Funken */
   .room.vulkan .sky { background: linear-gradient(to bottom, #12040a, color-mix(in srgb, #ff4d1a 25%, #1a0508) 90%); }
-  .room.vulkan .volcano { position: absolute; left: 58%; width: 380px; margin-left: -190px; top: calc(var(--hz, 63%) - 200px); height: 202px;
-    background: linear-gradient(to bottom, #2a0c0a, #0b0304); clip-path: polygon(0 100%, 34% 12%, 44% 4%, 56% 4%, 66% 12%, 100% 100%); }
   .room.vulkan .crater { position: absolute; left: 58%; top: calc(var(--hz, 63%) - 216px); width: 120px; height: 60px; margin-left: -60px; border-radius: 50%;
     background: radial-gradient(ellipse at 50% 70%, rgba(255,170,60,.9), rgba(255,70,20,.5) 45%, transparent 72%); filter: blur(6px); }
   body:not(.noanim) .room.vulkan .crater { animation: flicker 1.8s ease-in-out infinite alternate; }
@@ -880,7 +874,6 @@
     box-shadow: 0 -1px 0 color-mix(in srgb, var(--c1) 80%, transparent), 0 0 24px color-mix(in srgb, var(--c1) 40%, transparent), 0 18px 30px rgba(0,0,0,.5); }
   .room.buehne .shine { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--c1) 10%, transparent), transparent 60%); }
   .room.vulkan .ground { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0; background: linear-gradient(to bottom, #1c0606, #0a0203 70%, transparent); }
-  .room.vulkan .lavaline { position: absolute; left: 0; right: 0; top: var(--hz, 63%); height: 2px; background: linear-gradient(90deg, transparent, #ff7a2a 25%, #ffb347 50%, #ff7a2a 75%, transparent); box-shadow: 0 0 18px 4px rgba(255,100,30,.55); }
 
   /* ---------- 3D-Räume, Ausbau ---------- */
   /* Synthwave: Palmen, Sonnenspiegelung im Boden, Dunst am Horizont */
@@ -909,9 +902,6 @@
     background: linear-gradient(to right, rgba(255,244,200,.35), transparent 85%); clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%); filter: blur(2px); mix-blend-mode: screen; }
   body:not(.noanim) .room.meer .lhbeam { animation: lighthouse 9s ease-in-out infinite; }
   @keyframes lighthouse { 0% { transform: scaleX(1) rotate(-3deg); opacity: .9; } 45% { transform: scaleX(.05) rotate(-3deg); opacity: .2; } 55% { transform: scaleX(.05) rotate(-3deg); opacity: 0; } 100% { transform: scaleX(1) rotate(-3deg); opacity: .9; } }
-  .room.meer .water { background: repeating-linear-gradient(to bottom, rgba(255,255,255,.06) 0 1px, transparent 1px 6px), repeating-linear-gradient(100deg, transparent 0 40px, rgba(140,190,255,.05) 40px 46px), linear-gradient(to bottom, color-mix(in srgb, var(--c1) 30%, #04101e), #020812 70%); }
-  body:not(.noanim) .room.meer .water { animation: waves 6s linear infinite; }
-  @keyframes waves { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 12px, 86px 0, 0 0; } }
 
   /* Weltraum: drehender Planet, kreisender Mond, rotierender Plattformring */
   .room.weltraum .planet { overflow: hidden; }
@@ -924,11 +914,6 @@
   body:not(.noanim) .room.weltraum .moonlet { animation: orbit 18s linear infinite; }
   @keyframes orbit { from { transform: rotate(0deg) translateX(118px) rotate(0deg); } to { transform: rotate(360deg) translateX(118px) rotate(-360deg); } }
   .room.weltraum .pad { overflow: visible; }
-  .room.weltraum .padring { position: absolute; left: 50%; top: calc(var(--hz, 63%) + 10px); width: 360px; height: 360px; margin: -180px 0 0 -180px; transform: scaleY(.16); pointer-events: none; }
-  .room.weltraum .padring i { position: absolute; inset: 0; border-radius: 50%;
-    background: repeating-conic-gradient(color-mix(in srgb, var(--c1) 90%, #fff) 0 4deg, transparent 4deg 14deg);
-    -webkit-mask-image: radial-gradient(circle closest-side, transparent 80%, #000 81%, #000 84%, transparent 85%); filter: drop-shadow(0 0 6px var(--c1)); }
-  body:not(.noanim) .room.weltraum .padring i { animation: spin 14s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Vulkan: Rauchwolken, fließende Lava, pulsierender Boden */
@@ -936,11 +921,6 @@
   body:not(.noanim) .room.vulkan .smoke { animation: smoke 9s ease-out infinite; }
   .room.vulkan .smoke.s2 { animation-delay: -3s !important; } .room.vulkan .smoke.s3 { animation-delay: -6s !important; }
   @keyframes smoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .8; } 100% { transform: translate(60px, -170px) scale(2.4); opacity: 0; } }
-  .room.vulkan .lava { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 5px rgba(255,110,30,.95)); }
-  .room.vulkan .lava path { fill: none; stroke: url(#lavaGrad); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 14 10; }
-  body:not(.noanim) .room.vulkan .lava path { animation: lavaFlow 1.6s linear infinite; }
-  @keyframes lavaFlow { to { stroke-dashoffset: -24; } }
-  body:not(.noanim) .room.vulkan .lavaline { animation: flicker 2.6s ease-in-out infinite alternate; }
   body:not(.noanim) .room.vulkan .floor { animation: floor 6s linear infinite, lavaPulse 3.5s ease-in-out infinite alternate !important; }
   @keyframes lavaPulse { from { opacity: .7; } to { opacity: 1; } }
 
@@ -954,11 +934,33 @@
   .room.buehne .spot.c { left: 50%; width: 280px; margin-left: -140px; background: linear-gradient(to bottom, color-mix(in srgb, var(--c1) 40%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 70%, transparent); }
   body:not(.noanim) .room.buehne .spot.c { animation: centerSpot 5s ease-in-out infinite alternate; }
   @keyframes centerSpot { from { opacity: .55; } to { opacity: 1; } }
-  .room.buehne .ringwrap { position: absolute; left: 50%; top: calc(var(--hz, 63%) + 10px); width: 330px; height: 330px; margin: -165px 0 0 -165px; transform: scaleY(.19); pointer-events: none; }
-  .room.buehne .ringwrap i { position: absolute; inset: 0; border-radius: 50%;
-    background: repeating-conic-gradient(#fff3c4 0 2deg, transparent 2deg 12deg);
-    -webkit-mask-image: radial-gradient(circle closest-side, transparent 91%, #000 92%, #000 95%, transparent 96%); filter: drop-shadow(0 0 5px #ffd27a); }
-  body:not(.noanim) .room.buehne .ringwrap i { animation: spin 10s linear infinite; }
   .room.buehne .stagefloor { position: absolute; left: 0; right: 0; top: var(--hz, 63%); bottom: 0;
     background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 60px), linear-gradient(to bottom, #15121a, #08070b 70%);
     -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+
+  /* Nachbesserung: Lauflicht, Plattformring, Meer, Vulkan */
+  .room.buehne .rimlights { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 22px); width: 320px; height: 64px; margin-left: -160px; overflow: visible; pointer-events: none; }
+  .room.buehne .rimlights ellipse { fill: none; stroke-linecap: round; }
+  .room.buehne .rimlights .glow { stroke: rgba(255,210,120,.25); stroke-width: 7; filter: blur(3px); }
+  .room.buehne .rimlights .bulbs { stroke: #fff1c2; stroke-width: 4.5; stroke-dasharray: 0 15; filter: drop-shadow(0 0 3px #ffcf6a); }
+  body:not(.noanim) .room.buehne .rimlights .bulbs { animation: bulbs 1.6s linear infinite; }
+  @keyframes bulbs { to { stroke-dashoffset: -30; } }
+  .room.weltraum .padring { position: absolute; left: 50%; top: calc(var(--hz, 63%) - 18px); width: 300px; height: 56px; margin-left: -150px; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 5px var(--c1)); }
+  .room.weltraum .padring ellipse { fill: none; stroke-linecap: round; }
+  .room.weltraum .padring .dash { stroke: color-mix(in srgb, var(--c1) 85%, #fff); stroke-width: 2.5; stroke-dasharray: 22 12; }
+  .room.weltraum .padring .dash2 { stroke: color-mix(in srgb, var(--c1) 60%, transparent); stroke-width: 1.5; stroke-dasharray: 4 10; }
+  body:not(.noanim) .room.weltraum .padring .dash { animation: ringRun 6s linear infinite; }
+  body:not(.noanim) .room.weltraum .padring .dash2 { animation: ringRun 4s linear infinite reverse; }
+  @keyframes ringRun { to { stroke-dashoffset: -340; } }
+  .room.meer .water { background: linear-gradient(to bottom, color-mix(in srgb, var(--c1) 26%, #06162a), #020a16 55%, #01050c); }
+  .room.vulkan .volcano { position: absolute; left: 58%; width: 420px; margin-left: -210px; top: calc(var(--hz, 63%) - 210px); height: 212px; }
+  .room.vulkan .volcano svg { width: 100%; height: 100%; overflow: visible; }
+  .room.vulkan .lv-glow use { fill: none; stroke: #ff3d0a; stroke-width: 10; opacity: .55; }
+  .room.vulkan .lv-core use { fill: none; stroke: url(#lavaGrad); stroke-width: 3.6; stroke-linecap: round; }
+  .room.vulkan .lv-flow use { fill: none; stroke: #fff0b0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 22 70; opacity: .8; }
+  body:not(.noanim) .room.vulkan .lv-flow use { animation: lavaRun 3.2s linear infinite; }
+  body:not(.noanim) .room.vulkan .lv-flow use:nth-child(2) { animation-duration: 3.8s; animation-delay: -1.2s; }
+  body:not(.noanim) .room.vulkan .lv-flow use:nth-child(3) { animation-duration: 4.4s; animation-delay: -2.1s; }
+  @keyframes lavaRun { to { stroke-dashoffset: -92; } }
+  body:not(.noanim) .room.vulkan .lv-glow { animation: flicker 2.2s ease-in-out infinite alternate; }
+  .room.vulkan .crater { top: calc(var(--hz, 63%) - 228px); width: 150px; height: 70px; margin-left: -75px; }
