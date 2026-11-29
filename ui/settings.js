@@ -13,6 +13,16 @@ const FONTS = { system: ['System', '"Segoe UI Variable Display", "Segoe UI", Ari
 const FX = { ribbon: 'Lichtband', aurora: 'Aurora', snow: 'Schneefall', stars: 'Sterne', waves: 'Wellen', flow: 'Farbfluss', glow: 'Leuchten', grid: 'Raster', image: 'Eigenes Bild', none: 'Keiner' };
 
 // Schneefall auf einem Canvas; stoppt von selbst, wenn das Canvas entfernt wird
+let seaStreakCanvas = null;
+function seaStreak() {
+  if (seaStreakCanvas) return seaStreakCanvas;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 2;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 64, 0);
+  g.addColorStop(0, 'rgba(255,246,220,0)'); g.addColorStop(0.5, 'rgba(255,246,220,1)'); g.addColorStop(1, 'rgba(255,246,220,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 2);
+  return (seaStreakCanvas = c);
+}
+
 // Meer: weiche, flackernde Mondspiegelung aus vielen kurzen Lichtstreifen und ruhige Wellenlichter
 function drawSea(ctx, cv, w, h, t, parts) {
   const hz = parseFloat(getComputedStyle(cv.parentElement).getPropertyValue('--hz')) || h * 0.63;
@@ -30,9 +40,7 @@ function drawSea(ctx, cv, w, h, t, parts) {
     const x = mx + n2 * (2 + d * 7) - width / 2;
     const a = fade * (0.12 + 0.45 * Math.max(0, n3) ** 2);
     if (a < 0.02) continue;
-    const g = ctx.createLinearGradient(x, 0, x + width, 0);
-    g.addColorStop(0, 'rgba(255,246,220,0)'); g.addColorStop(0.5, `rgba(255,246,220,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,246,220,0)');
-    ctx.fillStyle = g; ctx.fillRect(x, y, width, 2);
+    ctx.globalAlpha = a; ctx.drawImage(seaStreak(), x, y, width, 2);   // vorgezeichneter Lichtstreifen statt Verlauf pro Zeile
   }
   for (const q of parts) {                               // Wellenlichter quer über das Wasser
     if (q.y < hz || q.y > h) { q.y = hz + 4 + Math.random() * depth; q.x = Math.random() * w; }
@@ -235,79 +243,74 @@ function starfield(cv) {
 
 // Lichtband: weiche, fließende Seidenbänder aus vielen feinen Wellenlinien über einem Farbverlauf
 function ribbons(cv) {
+  // Schnell: in halber Auflösung zeichnen (wirkt ohnehin weich), Himmel nur bei Größenänderung, keine Weichzeichner pro Bild
+  const RES = 0.5;
   const ctx = cv.getContext('2d');
-  let w = 0, h = 0, raf = 0, lastDraw = 0, lastT = 0;
+  let w = 0, h = 0, raf = 0, lastDraw = 0, lastT = 0, sky = null;
   const cs = getComputedStyle(document.documentElement);
   const read = (k, d) => cs.getPropertyValue(k).trim() || d;
   const c1 = read('--c1', '#22c3ee'), c2 = read('--c2', '#7b5cff'), bg0 = read('--bg0', '#0a0f1e'), bg2 = read('--bg2', '#131a30');
-  const sparks = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, p: Math.random() * 6.3, v: 0.004 + Math.random() * 0.01 }));
+  const sparks = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, p: Math.random() * 6.3, v: 0.004 + Math.random() * 0.01 }));
   // Bänder: Höhe (Anteil), Amplitude, Wellenlänge, Tempo, Linienzahl, Breite, Farbe
   const bands = [
-    { y: 0.56, a: 0.09, k: 1.6, s: 0.075, n: 44, spread: 0.08, color: '#ffffff', alpha: 0.055 },
-    { y: 0.61, a: 0.07, k: 2.3, s: -0.055, n: 36, spread: 0.065, color: c1, alpha: 0.065 },
-    { y: 0.66, a: 0.11, k: 1.2, s: 0.04, n: 30, spread: 0.1, color: c2, alpha: 0.05 },
+    { y: 0.56, a: 0.09, k: 1.6, s: 0.075, n: 30, spread: 0.08, color: '#ffffff', alpha: 0.07 },
+    { y: 0.61, a: 0.07, k: 2.3, s: -0.055, n: 24, spread: 0.065, color: c1, alpha: 0.085 },
+    { y: 0.66, a: 0.11, k: 1.2, s: 0.04, n: 20, spread: 0.1, color: c2, alpha: 0.065 },
   ];
   const resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = Math.max(1, Math.round(w * RES)); cv.height = Math.max(1, Math.round(h * RES)); ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    // Himmel einmal vorzeichnen
+    sky = document.createElement('canvas'); sky.width = cv.width; sky.height = cv.height;
+    const sc = sky.getContext('2d'); sc.setTransform(RES, 0, 0, RES, 0, 0);
+    const g = sc.createLinearGradient(0, 0, w * 0.3, h); g.addColorStop(0, bg0); g.addColorStop(0.55, bg2); g.addColorStop(1, c1);
+    sc.fillStyle = g; sc.fillRect(0, 0, w, h);
+    const veil = sc.createRadialGradient(w * 0.75, h * 0.2, 0, w * 0.75, h * 0.2, Math.max(w, h) * 0.8);
+    veil.addColorStop(0, 'rgba(255,255,255,0.06)'); veil.addColorStop(1, 'rgba(0,0,0,0.25)');
+    sc.fillStyle = veil; sc.fillRect(0, 0, w, h);
+    sc.fillStyle = 'rgba(0,0,0,0.22)'; sc.fillRect(0, 0, w, h);   // etwas abdunkeln, damit Text lesbar bleibt
+    if (!raf) draw(performance.now(), true);
   };
-  const draw = (now) => {
-    raf = S.animations !== false ? requestAnimationFrame(draw) : 0;
-    if (raf && now - lastDraw < 1000 / (document.hasFocus() ? 50 : 10) - 2) return;
+  const draw = (now, once) => {
+    if (!once) raf = S.animations !== false ? requestAnimationFrame(draw) : 0;
+    if (!once && raf && now - lastDraw < 1000 / (document.hasFocus() ? 40 : 8) - 2) return;
     lastDraw = now;
     const t = now / 1000, dt = lastT ? Math.min(0.1, t - lastT) : 0; lastT = t;
-    // Grundverlauf: oben dunkel, unten leicht in der Akzentfarbe
-    const sky = ctx.createLinearGradient(0, 0, w * 0.3, h);
-    sky.addColorStop(0, bg0); sky.addColorStop(0.55, bg2); sky.addColorStop(1, c1);
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    const veil = ctx.createRadialGradient(w * 0.75, h * 0.2, 0, w * 0.75, h * 0.2, Math.max(w, h) * 0.8);
-    veil.addColorStop(0, 'rgba(255,255,255,0.06)'); veil.addColorStop(1, 'rgba(0,0,0,0.25)');
-    ctx.fillStyle = veil; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(0, 0, w, h); // etwas abdunkeln, damit Text lesbar bleibt
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    if (sky) ctx.drawImage(sky, 0, 0);
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
     // Seidenbänder
     ctx.globalCompositeOperation = 'lighter';
-    const step = Math.max(4, w / 220);
-    const curve = (b, f, i, x, u) => h * (b.y + b.a * Math.sin(u * 6.283 * b.k / 2 + t * b.s * 6.283)
+    const step = Math.max(6, w / 150);
+    const curve = (b, f, i, u) => h * (b.y + b.a * Math.sin(u * 6.283 * b.k / 2 + t * b.s * 6.283)
       + b.spread * f * Math.sin(u * 3.1 + t * b.s * 2.2 + i * 0.05) + 0.025 * Math.sin(u * 9 + t * 0.4 + i * 0.12));
+    const line = (b, f, i, st) => { ctx.beginPath(); for (let x = -st; x <= w + st; x += st) { const y = curve(b, f, i, x / w); if (x === -st) ctx.moveTo(x, y); else ctx.lineTo(x, y); } };
     for (const b of bands) {
-      // weicher Lichtschein in der Bandmitte
-      ctx.save(); ctx.globalAlpha = 0.18; ctx.strokeStyle = b.color; ctx.lineWidth = h * 0.035; ctx.shadowColor = b.color; ctx.shadowBlur = 40; ctx.filter = 'blur(14px)';
-      ctx.beginPath();
-      for (let x = -step; x <= w + step; x += step * 2) { const y = curve(b, 0, b.n / 2, x, x / w); if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-      ctx.stroke(); ctx.restore();
-      // weicher Stoffkörper zwischen oberer und unterer Kante
-      ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = b.color; ctx.filter = 'blur(8px)';
-      ctx.beginPath();
-      for (let x = -step; x <= w + step; x += step * 2) { const y = curve(b, -0.5, 0, x, x / w); if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-      for (let x = w + step; x >= -step; x -= step * 2) ctx.lineTo(x, curve(b, 0.5, b.n - 1, x, x / w));
-      ctx.closePath(); ctx.fill(); ctx.restore();
+      // weicher Schein: breite, sehr durchsichtige Striche statt Weichzeichner
+      ctx.strokeStyle = b.color; ctx.lineCap = 'round';
+      line(b, 0, b.n / 2, step * 3);
+      for (const [lw, a] of [[h * 0.09, 0.03], [h * 0.05, 0.045], [h * 0.025, 0.06]]) { ctx.lineWidth = lw; ctx.globalAlpha = a; ctx.stroke(); }
       // feine Fäden, zu den Rändern hin ausgeblendet
-      ctx.strokeStyle = b.color; ctx.lineWidth = 1.2;
+      ctx.lineWidth = 2;
       for (let i = 0; i < b.n; i++) {
-        const f = i / (b.n - 1) - 0.5;              // Position im Band
-        const fade = Math.max(0, 1 - Math.abs(f) * 2) ** 1.5; // Mitte hell, Ränder weich
+        const f = i / (b.n - 1) - 0.5;
+        const fade = Math.max(0, 1 - Math.abs(f) * 2) ** 1.5;
         ctx.globalAlpha = b.alpha * (0.25 + fade);
-        ctx.beginPath();
-        for (let x = -step; x <= w + step; x += step) {
-          const u = x / w;
-          const y = curve(b, f, i, x, u);   // Band dreht sich wie Stoff
-          if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+        line(b, f, i, step); ctx.stroke();
       }
     }
     // Glitzernde Lichtpunkte, die langsam nach oben treiben
+    ctx.fillStyle = '#ffffff';
     for (const sp of sparks) {
       sp.y -= sp.v * dt * 1.5; if (sp.y < -0.02) { sp.y = 1.02; sp.x = Math.random(); }
       ctx.globalAlpha = 0.15 + 0.35 * Math.abs(Math.sin(t * 0.8 + sp.p));
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(sp.x * w, sp.y * h, sp.r, 0, 6.283); ctx.fill();
+      ctx.fillRect(sp.x * w - sp.r, sp.y * h - sp.r, sp.r * 2, sp.r * 2);
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   };
   resize(); const ro = new ResizeObserver(resize); ro.observe(cv);
   raf = requestAnimationFrame(draw);
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  return () => { cancelAnimationFrame(raf); raf = 0; ro.disconnect(); };
 }
 
 async function renderBg() {

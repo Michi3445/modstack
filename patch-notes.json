@@ -1,21 +1,9 @@
 {
-  "version": "1.30.0",
+  "version": "1.30.1",
   "changes": [
     {
-      "title": "Lichtband-Hintergrund",
-      "text": "Neuer Hintergrund-Effekt „Lichtband“: weiche, fließende Seidenbänder aus Licht über einem Farbverlauf, dazu langsam aufsteigende Lichtpunkte."
-    },
-    {
-      "title": "Neue und schönere Themen",
-      "text": "Ozean nutzt jetzt das Lichtband. Neu dazu: „Abendrot“ (Orange und Pink) und „Polarlicht“ (Grün und Violett). Die Themenkarten zeigen eine kleine Vorschau des Bands."
-    },
-    {
-      "title": "Neue 3D-Räume",
-      "text": "Die Räume hinter deiner Spielfigur sind komplett überarbeitet, jeder mit eigenem Himmel: Synthwave mit Neon-Bergen, Palmen und Sternschnuppen, Meer bei Nacht mit Leuchtturm, Mond und glitzerndem Wasser, Weltraum mit drehendem Planeten, kreisendem Mond und Asteroiden, und eine Bühne mit Vorhang, Scheinwerfern und Lauflicht. Einstellbar unter Oberfläche & Design → Spielfigur & 3D-Raum."
-    },
-    {
-      "title": "Ozean als Start-Thema",
-      "text": "Wer Modstack zum ersten Mal startet, bekommt Ozean. „Design auf Standard zurücksetzen“ stellt ebenfalls auf Ozean. Bestehende Einstellungen bleiben unverändert."
+      "title": "Viel flüssiger",
+      "text": "Der Lichtband-Hintergrund (z. B. Thema Ozean und Abendrot) und die Mondspiegelung im Meer werden jetzt deutlich sparsamer gezeichnet. Die Oberfläche läuft dadurch wieder mit voller Bildrate, statt bei etwa 50 Bildern pro Sekunde zu hängen."
     }
   ]
 }
