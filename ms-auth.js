@@ -8,7 +8,14 @@ const path = require('node:path');
 const MS = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const MC = 'https://api.minecraftservices.com';
 const SCOPE = 'XboxLive.signin offline_access';
-const DEFAULT_CLIENT_ID = ''; // Modstack-App im Azure-Portal (öffentlich, kein Geheimnis)
+// Die App-ID der Modstack-App steht nicht im öffentlichen Quellcode, sondern nur in der fertigen App (app-secrets.js).
+// Ganz geheim halten kann man sie nicht (sie wird bei der Anmeldung an Microsoft geschickt), aber so liegt sie nicht offen herum.
+const DEFAULT_CLIENT_ID = (() => {
+  try {
+    const [key, data] = require('./app-secrets').ms;
+    return Buffer.from(data, 'base64').map((b, i) => b ^ key.charCodeAt(i % key.length)).toString();
+  } catch { return ''; }
+})();
 
 module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage, shell, clipboard, onSkinChanged }) {
   const file = path.join(userData, 'ms-auth.bin');

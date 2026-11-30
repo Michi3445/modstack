@@ -5,3 +5,4 @@ out/
 .env
 
 zz-test-wrap.js
+app-secrets.js
