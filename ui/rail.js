@@ -41,6 +41,50 @@ new MutationObserver(() => {
   railProgress.title = ($('#barMsg')?.textContent || 'Modstack lädt …').trim();
 }).observe($('#prog'), { attributes: true, attributeFilter: ['hidden', 'aria-valuenow', 'class'] });
 
+// Klick auf den Ring: Fenster mit allem, was gerade lädt, und wie weit es ist
+const taskPop = document.createElement('div');
+taskPop.id = 'taskPop'; taskPop.hidden = true;
+document.body.append(taskPop);
+let taskPopTimer;
+function drawTaskPop() {
+  if (taskPop.hidden) return;
+  const bar = $('#prog');
+  const pct = bar.hidden ? null : bar.getAttribute('aria-valuenow');
+  const status = ($('#barMsg')?.textContent || '').trim();
+  taskPop.replaceChildren();
+  const head = document.createElement('b'); head.textContent = bar.hidden ? 'Alles fertig' : 'Wird gerade geladen';
+  taskPop.append(head);
+  const jobs = activeWork.length ? activeWork : (bar.hidden ? [] : [{ label: 'Modstack lädt Daten', at: null }]);
+  if (!jobs.length) { const p = document.createElement('p'); p.textContent = status || 'Gerade läuft nichts.'; taskPop.append(p); return; }
+  jobs.forEach((job, i) => {
+    const row = document.createElement('div'); row.className = 'tp-row';
+    const title = document.createElement('span'); title.textContent = job.label;
+    const detail = document.createElement('small');
+    const secs = job.at ? Math.floor((Date.now() - job.at) / 1000) : null;
+    const last = i === jobs.length - 1;
+    detail.textContent = [last && status && status !== job.label + ' ...' && status !== job.label ? status : '', secs != null ? (secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' Min. ' + (secs % 60) + ' s') : ''].filter(Boolean).join(' · ');
+    const meter = document.createElement('div'); meter.className = 'tp-bar' + (last && pct != null ? '' : ' ind');
+    const fill = document.createElement('i'); if (last && pct != null) fill.style.width = Math.round(pct) + '%';
+    meter.append(fill);
+    row.append(title, detail, meter);
+    if (last && pct != null) { const p = document.createElement('em'); p.textContent = Math.round(pct) + ' %'; row.append(p); }
+    taskPop.append(row);
+  });
+}
+function toggleTaskPop(force) {
+  taskPop.hidden = force === undefined ? !taskPop.hidden : !force;
+  clearInterval(taskPopTimer);
+  if (taskPop.hidden) return;
+  const r = railProgress.getBoundingClientRect();
+  taskPop.style.left = (r.right + 12) + 'px';
+  taskPop.style.top = Math.max(44, Math.min(window.innerHeight - 220, r.top - 10)) + 'px';
+  drawTaskPop();
+  taskPopTimer = setInterval(() => { drawTaskPop(); if ($('#prog').hidden && !activeWork.length) { clearInterval(taskPopTimer); setTimeout(() => toggleTaskPop(false), 1500); } }, 500);
+}
+railProgress.onclick = (e) => { e.stopPropagation(); toggleTaskPop(); };
+railProgress.setAttribute('role', 'button'); railProgress.tabIndex = 0;
+document.addEventListener('click', (e) => { if (!taskPop.hidden && !taskPop.contains(e.target)) toggleTaskPop(false); });
+
 // Freunde online: Köpfe mit grünem Punkt, Klick öffnet den Chat
 async function drawRailFriends() {
   clearTimeout(railFriendTimer);

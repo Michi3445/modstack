@@ -1322,20 +1322,35 @@ async function importMrpack(buf, fallbackName, extra) {
   return inst;
 }
 
+const validProject = (id) => { if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Error('Ungültiges Modrinth-Projekt.'); return id; };
 ipcMain.handle('mr:packVersions', async (projectId) => {
-  const vs = await getJson(`${MR}/project/${projectId}/version`);
-  return vs.map((v) => ({ id: v.id, name: v.name, number: v.version_number, mc: v.game_versions, loaders: v.loaders, type: v.version_type }));
+  const vs = await cachedJson(`${MR}/project/${validProject(projectId)}/version`);
+  return vs.map((v) => ({ id: v.id, name: v.name, number: v.version_number, mc: v.game_versions, loaders: v.loaders, type: v.version_type,
+    date: v.date_published, downloads: v.downloads }));
+});
+// Modpack-Detailseite: Beschreibung, Bilder, Kennzahlen
+ipcMain.handle('mr:packInfo', async (projectId) => {
+  const p = await cachedJson(`${MR}/project/${validProject(projectId)}`);
+  const media = (url) => typeof url === 'string' && /^https:\/\/cdn\.modrinth\.com\//.test(url) ? url : '';
+  return {
+    id: p.id, slug: p.slug, title: String(p.title || '').slice(0, 100), summary: String(p.description || '').slice(0, 500),
+    description: String(p.body || '').slice(0, 30000), icon: media(p.icon_url), downloads: p.downloads, followers: p.followers,
+    categories: (p.categories || []).slice(0, 8), updated: p.updated, loaders: p.loaders || [], gameVersions: (p.game_versions || []).slice(-6),
+    gallery: (p.gallery || []).slice(0, 8).map((item) => ({ url: media(item.url), title: String(item.title || '') })).filter((g) => g.url),
+    url: 'https://modrinth.com/modpack/' + encodeURIComponent(p.slug || p.id),
+  };
 });
 
 ipcMain.handle('mr:installPack', async ({ projectId, versionId }) => {
+  validProject(projectId);
+  if (versionId != null && !/^[A-Za-z0-9]{4,32}$/.test(String(versionId))) throw new Error('Ungültige Version.');
   const proj = await getJson(`${MR}/project/${projectId}`);
   const v = versionId ? await getJson(`${MR}/version/${versionId}`) : (await getJson(`${MR}/project/${projectId}/version`))[0];
   if (!v) throw new Error('Keine Version gefunden');
   const f = v.files.find((x) => x.primary) || v.files[0];
   status('Lade Modpack ' + proj.title + ' ...');
-  const r = await fetch(f.url, { headers: { 'User-Agent': UA } });
+  const { response: r, buffer: buf } = await fetchBody(f.url, { headers: { 'User-Agent': UA } });
   if (!r.ok) throw new Error('Download fehlgeschlagen (' + r.status + ')');
-  const buf = Buffer.from(await r.arrayBuffer());
   return importMrpack(buf, proj.title, { icon: proj.icon_url || undefined, pack: { projectId, versionId: v.id, version: v.version_number } });
 });
 

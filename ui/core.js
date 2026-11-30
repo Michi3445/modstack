@@ -71,10 +71,15 @@ async function call(ch, data, quiet) {
   }
   catch (e) { const m = errText(e); setBar(m, true); if (!quiet) toast(m, true); throw e; }
 }
+// Laufende Aufgaben (für die Anzeige beim Lade-Ring in der linken Leiste)
+const activeWork = [];
 async function work(label, fn) {
   const done = beginLoading();
+  const job = { label: String(label || '').replace(/\s*(\.\.\.|…)\s*$/, ''), at: Date.now() };
+  activeWork.push(job);
   busy++; setBar(label);
   try { return await fn(); } finally {
+    activeWork.splice(activeWork.indexOf(job), 1);
     busy--;
     if (!busy) { drawLoadingProgress(); queueMicrotask(sendPendingSync); }
     done();

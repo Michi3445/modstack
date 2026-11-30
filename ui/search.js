@@ -197,19 +197,112 @@ function packRow(h) {
   if (span) r.querySelector('.a').textContent += ' · Minecraft ' + span;
   const btn = r.querySelector('button'); btn.textContent = 'Installieren';
   btn.onclick = () => installPack(h, btn);
+  const open = () => openPackPage(h);
+  modPageRow(r, open);
+  const title = syncButton(h.title, open); title.className = 'mod-title-button';
+  r.querySelector('.t b').replaceChildren(title);
   r.oncontextmenu = (e) => { e.preventDefault(); showAt([
+    { l: 'Details und Versionen', a: open },
     { l: 'Installieren', a: () => btn.click() },
     { l: 'Auf Modrinth öffnen', a: () => call('app:openUrl', 'https://modrinth.com/modpack/' + (h.slug || h.id)) },
   ], e.clientX, e.clientY); };
   return r;
 }
 
-async function installPack(h, btn) {
-  if (busy) { toast('Bitte warten, bis die aktuelle Aktion fertig ist.', true); return; }
-  if (!(await ask({ title: 'Modpack installieren', text: `„${h.title}“ als neue Instanz installieren? Das lädt alle Mods des Packs herunter und kann ein paar Minuten dauern.`, okText: 'Installieren' }))) return;
+async function installPack(h, btn, version) {
+  if (busy) { toast('Bitte warten, bis die aktuelle Aktion fertig ist.', true); return false; }
+  const which = version ? ' in Version ' + version.number : '';
+  if (!(await ask({ title: 'Modpack installieren', text: `„${h.title}“${which} als neue Instanz installieren? Das lädt alle Mods des Packs herunter und kann ein paar Minuten dauern.`, okText: 'Installieren' }))) return false;
+  const label = btn.textContent;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Installiert ...';
   try {
-    const inst = await work('Installiere Modpack ' + h.title + ' ...', () => call('mr:installPack', { projectId: h.id }));
+    const inst = await work('Installiere Modpack ' + h.title + (version ? ' ' + version.number : '') + ' ...', () => call('mr:installPack', { projectId: h.id, versionId: version?.id }));
     tab = 'mods'; await load(inst.id); toast('„' + inst.name + '“ installiert');
-  } catch { btn.disabled = false; btn.textContent = 'Installieren'; }
+    return true;
+  } catch { btn.disabled = false; btn.textContent = label; return false; }
+}
+
+// Modpack-Seite: Beschreibung, Bilder und alle Versionen (auch ältere) zum Installieren
+async function openPackPage(h) {
+  if (document.querySelector('dialog[open]')) return;
+  const { dialog, heading, body, footer } = detailDialog(h.title, 'mod-detail-dialog pack-page');
+  body.innerHTML = '<div class="empty"><span class="spin"></span></div>';
+  const modrinth = syncButton('Auf Modrinth öffnen', () => call('app:openUrl', 'https://modrinth.com/modpack/' + (h.slug || h.id)));
+  footer.prepend(modrinth);
+  let info, versions;
+  try { [info, versions] = await Promise.all([call('mr:packInfo', h.id, true), call('mr:packVersions', h.id, true)]); }
+  catch (error) { if (dialog.open) body.textContent = errText(error); return; }
+  if (!dialog.open) return;
+  heading.textContent = info.title;
+  body.replaceChildren();
+  // Kopf
+  const top = document.createElement('div'); top.className = 'pp-top';
+  if (info.icon) { const img = new Image(); img.src = info.icon; img.alt = ''; img.className = 'pp-icon'; top.append(img); }
+  const meta = document.createElement('div'); meta.className = 'pp-meta';
+  const sum = document.createElement('p'); sum.textContent = info.summary;
+  const facts = document.createElement('div'); facts.className = 'pp-facts';
+  const fact = (t) => { const s = document.createElement('span'); s.textContent = t; facts.append(s); };
+  if (Number.isFinite(info.downloads)) fact('⬇ ' + info.downloads.toLocaleString('de-DE') + ' Downloads');
+  if (Number.isFinite(info.followers)) fact('♥ ' + info.followers.toLocaleString('de-DE'));
+  if (info.loaders.length) fact(info.loaders.map((l) => LNAME[l] || l).join(', '));
+  if (info.gameVersions.length) fact('Minecraft ' + info.gameVersions.at(-1));
+  if (info.updated) fact('aktualisiert ' + new Date(info.updated).toLocaleDateString('de-DE'));
+  meta.append(sum, facts); top.append(meta); body.append(top);
+  // Reiter
+  const tabs = document.createElement('div'); tabs.className = 'pp-tabs';
+  const panes = {};
+  const show = (k) => { for (const [key, pane] of Object.entries(panes)) pane.hidden = key !== k; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); };
+  const addTab = (k, label) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = label; b.onclick = () => show(k); tabs.append(b); const pane = document.createElement('div'); pane.className = 'pp-pane'; panes[k] = pane; return pane; };
+  const descPane = addTab('desc', 'Beschreibung');
+  const verPane = addTab('ver', 'Versionen (' + versions.length + ')');
+  const galPane = info.gallery.length ? addTab('gal', 'Bilder (' + info.gallery.length + ')') : null;
+  body.append(tabs, ...Object.values(panes));
+  // Beschreibung
+  if (info.description) { const d = document.createElement('div'); d.className = 'library-description'; showModDescription(d, info.description); descPane.append(d); }
+  else descPane.textContent = 'Keine Beschreibung vorhanden.';
+  // Bilder
+  if (galPane) {
+    const g = document.createElement('div'); g.className = 'library-gallery';
+    for (const item of info.gallery) { const img = new Image(); img.src = item.url; img.loading = 'lazy'; img.alt = item.title; img.title = item.title; img.onclick = () => call('app:openUrl', item.url); g.append(img); }
+    galPane.append(g);
+  }
+  // Versionen mit Filter
+  const filter = document.createElement('div'); filter.className = 'pp-filter';
+  const mcSel = document.createElement('select');
+  const mcs = [...new Set(versions.flatMap((v) => v.mc || []))].filter((v) => /^\d+\.\d+(\.\d+)?$/.test(v))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  mcSel.innerHTML = '<option value="">Alle Minecraft-Versionen</option>' + mcs.map((v) => `<option value="${v}">Minecraft ${v}</option>`).join('');
+  const betaBox = document.createElement('label'); betaBox.className = 'check'; betaBox.innerHTML = '<input type="checkbox"> Beta und Alpha zeigen';
+  filter.append(mcSel, betaBox);
+  const list = document.createElement('div'); list.className = 'pp-versions';
+  verPane.append(filter, list);
+  const typeName = { release: 'Stabil', beta: 'Beta', alpha: 'Alpha' };
+  const drawVersions = () => {
+    list.replaceChildren();
+    const beta = betaBox.querySelector('input').checked;
+    const rows = versions.filter((v) => (!mcSel.value || (v.mc || []).includes(mcSel.value)) && (beta || v.type === 'release' || !versions.some((x) => x.type === 'release')));
+    if (!rows.length) { list.textContent = 'Keine passende Version.'; return; }
+    rows.slice(0, 60).forEach((v, i) => {
+      const row = document.createElement('div'); row.className = 'pp-ver';
+      const txt = document.createElement('div');
+      const name = document.createElement('b'); name.textContent = v.number + (v === versions[0] ? '  · neueste' : '');
+      const sub = document.createElement('small');
+      sub.textContent = [typeName[v.type] || v.type, 'Minecraft ' + (v.mc || []).slice(-1)[0], (v.loaders || []).map((l) => LNAME[l] || l).join(', '), v.date ? new Date(v.date).toLocaleDateString('de-DE') : ''].filter(Boolean).join(' · ');
+      txt.append(name, sub);
+      const btn = document.createElement('button'); btn.className = i === 0 && !mcSel.value ? 'primary sm' : 'ghost sm'; btn.textContent = 'Installieren';
+      btn.onclick = async () => { if (await installPack(h, btn, v)) dialog.close(); };
+      row.append(txt, btn); list.append(row);
+    });
+    if (rows.length > 60) { const more = document.createElement('small'); more.className = 'muted'; more.textContent = '… und ' + (rows.length - 60) + ' ältere. Wähle oben eine Minecraft-Version, um sie zu finden.'; list.append(more); }
+  };
+  mcSel.onchange = drawVersions; betaBox.querySelector('input').onchange = drawVersions;
+  drawVersions();
+  show('desc');
+  // Hauptknopf: neueste stabile Version
+  const latest = versions.find((v) => v.type === 'release') || versions[0];
+  if (latest) {
+    const main = document.createElement('button'); main.className = 'primary'; main.textContent = 'Neueste installieren (' + latest.number + ')';
+    main.onclick = async () => { if (await installPack(h, main, latest)) dialog.close(); };
+    footer.append(main);
+  }
 }

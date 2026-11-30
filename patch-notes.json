@@ -1,17 +1,13 @@
 {
-  "version": "1.35.1",
+  "version": "1.36.0",
   "changes": [
     {
-      "title": "Gemeinsame Packs: kein Hängen mehr",
-      "text": "Nach dem automatischen Übernehmen einer neuen Pack-Version konnte die Instanz für immer gesperrt bleiben. Danach lud jede Mod-Installation endlos. Das ist behoben."
+      "title": "Was lädt gerade?",
+      "text": "Klick auf den Lade-Ring in der linken Leiste: Ein Fenster zeigt, was gerade geladen wird, wie weit es ist (zum Beispiel 12 von 40, 30 %) und wie lange es schon läuft."
     },
     {
-      "title": "Gleichzeitig ändern",
-      "text": "Ändern zwei Leute das Pack gleichzeitig, übernimmt Modstack zuerst die Version des anderen und teilt deine Änderung danach automatisch."
-    },
-    {
-      "title": "Skins aufgeräumt",
-      "text": "Die Bewegungs-Knöpfe unter der 3D-Vorschau sind weg. Die Figur steht ruhig und dreht sich langsam."
+      "title": "Modpack-Seiten",
+      "text": "Klick auf ein Modpack öffnet seine Seite: Beschreibung, Bilder, Downloads und alle Versionen. Du kannst auch ältere Versionen installieren, nach Minecraft-Version filtern und Beta-Versionen einblenden."
     }
   ]
 }
