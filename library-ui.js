@@ -51,12 +51,7 @@ async function openModPage(instance, item) {
       }
       body.append(gallery);
     }
-    const versions = document.createElement('p');
-    if (!project.versions) versions.textContent = 'Die Versionsliste konnte gerade nicht geladen werden.';
-    else versions.textContent = project.versions.length
-      ? 'Passende Versionen · ' + project.versions.map((v) => v.version + (v.channel === 'release' ? '' : ' (' + v.channel + ')')).join(', ')
-      : 'Für diese Instanz wurde keine passende Version gefunden.';
-    body.append(versions);
+    body.append(modVersionList(instance, item, kind, project, dialog));
     if (project.description) {
       const description = document.createElement('div');
       description.className = 'library-description';
@@ -78,6 +73,61 @@ async function openModPage(instance, item) {
       }, true));
     }
   } catch (error) { body.textContent = errText(error); }
+}
+
+// Alle passenden Versionen eines Mods: bestimmte Version installieren oder zu ihr wechseln
+function modVersionList(instance, item, kind, project, dialog) {
+  const box = document.createElement('details'); box.className = 'mv-box';
+  const selected = () => (cur?.id === instance.id ? cur : insts.find((i) => i.id === instance.id));
+  const installedMod = () => selected()?.mods.find((m) => m.projectId === (item.projectId || project.id) || (item.file && m.file === item.file));
+  const sum = document.createElement('summary');
+  box.append(sum);
+  if (!project.versions) { sum.textContent = 'Versionen konnten gerade nicht geladen werden'; return box; }
+  if (!project.versions.length) { sum.textContent = 'Keine passende Version für diese Instanz'; return box; }
+  const typeName = { release: 'Stabil', beta: 'Beta', alpha: 'Alpha' };
+  const draw = () => {
+    for (const row of box.querySelectorAll('.mv-row, .mv-more')) row.remove();
+    const mine = installedMod();
+    sum.textContent = 'Versionen (' + project.versions.length + ')' + (mine?.version ? ' · installiert: ' + mine.version : '');
+    for (const v of project.versions) {
+      const row = document.createElement('div'); row.className = 'mv-row' + (mine?.versionId === v.id ? ' on' : '');
+      const txt = document.createElement('div');
+      const name = document.createElement('b'); name.textContent = v.version + (v === project.versions[0] ? ' · neueste' : '');
+      const sub = document.createElement('small');
+      sub.textContent = [typeName[v.channel] || v.channel, v.mc?.length ? 'Minecraft ' + v.mc.at(-1) : '', v.date ? new Date(v.date).toLocaleDateString('de-DE') : ''].filter(Boolean).join(' · ');
+      txt.append(name, sub);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ghost sm';
+      if (mine?.versionId === v.id) { btn.textContent = '✓ Installiert'; btn.disabled = true; }
+      else if (mine) {
+        btn.textContent = 'Zu dieser wechseln';
+        btn.onclick = async () => {
+          if (!mine.projectId) { toast('Diese Datei ist nicht mit Modrinth verknüpft.', true); return; }
+          btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+          try {
+            const inst = await work('Wechsle ' + project.title + ' auf ' + v.version + ' …', () => call('mr:setVersion', { id: instance.id, projectId: mine.projectId, versionId: v.id }));
+            if (cur?.id === inst.id) cur = inst;
+            await load(); toast(project.title + ' ist jetzt Version ' + v.version);
+            draw();
+          } catch { btn.disabled = false; btn.textContent = 'Zu dieser wechseln'; }
+        };
+      } else {
+        btn.textContent = 'Installieren'; btn.className = v === project.versions[0] ? 'primary sm' : 'ghost sm';
+        btn.onclick = async () => {
+          if (!(await confirmInstall(instance.id, item.projectId || project.id, kind, project.title))) return;
+          btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+          try {
+            const result = await work('Installiere ' + project.title + ' ' + v.version + ' …', () => call('mr:install', { id: instance.id, projectId: item.projectId || project.id, kind, versionId: v.id }));
+            await load();
+            toast(result.warnings.length ? result.warnings.join(' · ') : project.title + ' ' + v.version + ' installiert', !!result.warnings.length);
+            draw();
+          } catch { btn.disabled = false; btn.textContent = 'Installieren'; }
+        };
+      }
+      row.append(txt, btn); box.append(row);
+    }
+  };
+  draw();
+  return box;
 }
 
 function showModDescription(container, markdown) {

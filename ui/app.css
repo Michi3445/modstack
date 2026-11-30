@@ -1222,3 +1222,12 @@
   .pp-ver small { color: var(--muted); font-size: 11.5px; }
   .pack-page .library-gallery img { cursor: zoom-in; }
   .pp-tabs button { background: transparent !important; box-shadow: none !important; }
+  /* Versionen eines Mods */
+  .mv-box { margin: 10px 0; border-radius: var(--r-m); background: var(--bg3); padding: 8px 12px; }
+  .mv-box summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  .mv-box[open] summary { margin-bottom: 8px; }
+  .mv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+  .mv-row div { display: flex; flex-direction: column; min-width: 0; }
+  .mv-row small { color: var(--muted); font-size: 11.5px; }
+  .mv-row.on b { color: #5fd39e; }
+  .mv-box { clear: both; }

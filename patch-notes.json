@@ -8,6 +8,10 @@
     {
       "title": "Modpack-Seiten",
       "text": "Klick auf ein Modpack öffnet seine Seite: Beschreibung, Bilder, Downloads und alle Versionen. Du kannst auch ältere Versionen installieren, nach Minecraft-Version filtern und Beta-Versionen einblenden."
+    },
+    {
+      "title": "Mod-Versionen wählen",
+      "text": "In der Detailseite jedes Mods gibt es jetzt „Versionen“: eine bestimmte Version installieren oder einen installierten Mod auf eine ältere oder neuere Version wechseln. Vorher wird eine Sicherung angelegt."
     }
   ]
 }

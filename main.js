@@ -536,8 +536,9 @@ ipcMain.handle('mr:project', async ({ id, projectId, kind, file }) => {
     title: String(project.title || '').slice(0, 100), summary: String(project.description || '').slice(0, 500),
     description: String(project.body || '').slice(0, 16000), icon: media(project.icon_url),
     gallery: (project.gallery || []).slice(0, 6).map((item) => media(item.url)).filter(Boolean),
-    downloads: project.downloads, versions: versions?.slice(0, 15).map((v) => ({ version: v.version_number, channel: v.version_type })),
-    url: 'https://modrinth.com/project/' + slug,
+    downloads: project.downloads, versions: versions?.slice(0, 80).map((v) => ({ id: v.id, version: v.version_number, channel: v.version_type,
+      date: v.date_published, loaders: v.loaders || [], mc: (v.game_versions || []).slice(-3) })),
+    url: 'https://modrinth.com/project/' + slug, id: project.id,
   };
 });
 
@@ -550,15 +551,25 @@ async function latestVersion(inst, projectId, kind) {
 }
 
 // pending: laufende Installationen dieser Runde, damit eine gemeinsame Abhängigkeit nur einmal geladen wird
-function installProject(inst, projectId, isDep, kind, warnings, pending = new Map()) {
+function installProject(inst, projectId, isDep, kind, warnings, pending = new Map(), versionId) {
   if (inst.mods.some((m) => m.projectId === projectId)) return Promise.resolve();
-  if (!pending.has(projectId)) pending.set(projectId, installProjectNow(inst, projectId, isDep, kind, warnings, pending));
+  if (!pending.has(projectId)) pending.set(projectId, installProjectNow(inst, projectId, isDep, kind, warnings, pending, versionId));
   return pending.get(projectId);
 }
 
-async function installProjectNow(inst, projectId, isDep, kind, warnings, pending) {
+// Eine bestimmte Version holen und prüfen, ob sie zu Projekt, Minecraft-Version und Loader passt
+async function pickedVersion(inst, projectId, kind, versionId) {
+  if (!/^[A-Za-z0-9]{4,32}$/.test(String(versionId))) throw new Error('Ungültige Version.');
+  const v = await getJson(`${MR}/version/${encodeURIComponent(versionId)}`);
+  if (v.project_id !== projectId) throw new Error('Die Version gehört zu einem anderen Mod.');
+  if (!(v.game_versions || []).includes(inst.mc)) throw new Error('Diese Version ist nicht für Minecraft ' + inst.mc + '.');
+  if ((kind || 'mod') === 'mod' && !loaderList(inst).some((l) => (v.loaders || []).includes(l))) throw new Error('Diese Version passt nicht zu ' + (LOADER_NAMES[inst.loader] || inst.loader) + '.');
+  return v;
+}
+
+async function installProjectNow(inst, projectId, isDep, kind, warnings, pending, versionId) {
   kind = kind || 'mod';
-  const v = await latestVersion(inst, projectId, kind);
+  const v = versionId ? await pickedVersion(inst, projectId, kind, versionId) : await latestVersion(inst, projectId, kind);
   if (!v) {
     if (isDep) { status(`Abhaengigkeit ${projectId}: keine passende Version, uebersprungen`); return; }
     throw new Error('Keine passende Version fuer ' + inst.mc + (kind === 'mod' ? ' / ' + inst.loader : ''));
@@ -617,10 +628,10 @@ ipcMain.handle('mr:precheck', async ({ id, projectId, kind }) => {
   return { problems: [...new Set(problems)] };
 });
 
-ipcMain.handle('mr:install', ({ id, projectId, kind }) => instanceWork(id, async () => {
+ipcMain.handle('mr:install', ({ id, projectId, kind, versionId }) => instanceWork(id, async () => {
   const inst = readInst(id);
   const warnings = [];
-  await installProject(inst, projectId, false, kind, warnings);
+  await installProject(inst, projectId, false, kind, warnings, new Map(), versionId);
   packChanged(id);
   status(warnings.length ? 'Installiert, aber: ' + warnings.join('; ') : 'Fertig');
   return { inst: readInst(id), warnings };
@@ -699,6 +710,21 @@ ipcMain.handle('mr:updateOne', ({ id, projectId }) => instanceWork(id, async () 
   await applyUpdate(id, m, v);
   packChanged(id);
   status(m.title + ' aktualisiert auf ' + v.version_number);
+  return readInst(id);
+}));
+
+// Installierten Mod auf eine bestimmte (auch ältere) Version wechseln
+ipcMain.handle('mr:setVersion', ({ id, projectId, versionId }) => instanceWork(id, async () => {
+  const inst = readInst(id);
+  const m = inst.mods.find((x) => x.projectId === projectId);
+  if (!m) throw new Error('Mod nicht gefunden');
+  if (m.versionId === versionId) return inst;
+  const v = await pickedVersion(inst, projectId, kindOf(m), versionId);
+  await backups.beforeUpdate(id);
+  status('Wechsle ' + m.title + ' auf ' + v.version_number + ' ...');
+  await applyUpdate(id, m, v);
+  packChanged(id);
+  status(m.title + ' ist jetzt Version ' + v.version_number);
   return readInst(id);
 }));
 
