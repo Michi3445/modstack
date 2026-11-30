@@ -140,7 +140,13 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
       return read(id);
     } finally { fs.rmSync(stage, { recursive: true, force: true }); }
   }
-  function apply(id, key, pack, account, optional) {
+  async function apply(id, key, pack, account, optional) {
+    const result = await applyLocked(id, key, pack, account, optional);
+    // Bilder erst NACH der Sperre nachladen: fillIcons braucht selbst die Instanz-Sperre (sonst warten beide ewig aufeinander)
+    await fillIcons(id).catch(() => {});
+    return read(id) || result;
+  }
+  function applyLocked(id, key, pack, account, optional) {
     return instanceWork(id, async () => {
       await backups.ensureIdle(id);
       const initial = read(id);
@@ -164,7 +170,6 @@ module.exports = function syncLocal({ readInst, saveInst, instDir, instRoot, new
         }
         history.replaceMany(inst, changes, { ...platform(pack), sync: ref(key, pack, account, optional) });
         setPicture(id, pack);
-        await fillIcons(id).catch(() => {});
         return read(id);
       } finally { fs.rmSync(stage, { recursive: true, force: true }); }
     });

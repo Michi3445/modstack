@@ -2,6 +2,14 @@
   "version": "1.35.1",
   "changes": [
     {
+      "title": "Gemeinsame Packs: kein Hängen mehr",
+      "text": "Nach dem automatischen Übernehmen einer neuen Pack-Version konnte die Instanz für immer gesperrt bleiben. Danach lud jede Mod-Installation endlos. Das ist behoben."
+    },
+    {
+      "title": "Gleichzeitig ändern",
+      "text": "Ändern zwei Leute das Pack gleichzeitig, übernimmt Modstack zuerst die Version des anderen und teilt deine Änderung danach automatisch."
+    },
+    {
       "title": "Skins aufgeräumt",
       "text": "Die Bewegungs-Knöpfe unter der 3D-Vorschau sind weg. Die Figur steht ruhig und dreht sich langsam."
     }

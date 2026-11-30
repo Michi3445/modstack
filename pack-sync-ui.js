@@ -414,6 +414,7 @@ async function packReadyToPlay(instance) {
 
 // Neue Versionen der anderen automatisch übernehmen (Sicherung wird vorher angelegt)
 const autoApplyTried = new Map();
+const retryShareAfterApply = new Set();
 const knownRevision = new Map();
 async function runPackAutoApply() {
   for (const instance of insts.filter((item) => item.sync)) {
@@ -429,6 +430,7 @@ async function runPackAutoApply() {
     autoApplyTried.set(instance.id, data.revision);
     try {
       await work('Übernehme „' + data.name + '“ Version ' + data.revision + ' …', () => api.invoke('friends:sync:apply', { id: instance.id, revision: data.revision, optional: instance.sync.optional }));
+      if (retryShareAfterApply.delete(instance.id) || autoSharePackChanges()) { pendingSyncChanges.add(instance.id); setTimeout(sendPendingSync, 300); }
       toast('„' + data.name + '“ automatisch auf Version ' + data.revision + ' gebracht' + (data.summary ? ' · ' + niceSummary(data.summary) : ''));
       if (!(view === 'inst' && typeof tab === 'string' && tab.startsWith('search-'))) await load(); else await refreshKeepingView();
     } catch { setBar('Bereit'); setTimeout(() => autoApplyTried.delete(instance.id), 180000); /* z. B. Minecraft läuft gerade: später noch einmal versuchen */ }
@@ -463,7 +465,15 @@ async function sendPendingSync() {
       title: 'Pack-Änderungen im Chat teilen?', text: 'Teile die aktuelle Version von „' + instance.name + '“ im verknüpften Chat.',
       okText: 'Teilen',
     }))) await publishSync(id);
-  } catch (error) { toast(errText(error), true); }
+  } catch (error) {
+    // Jemand anderes war schneller: neue Version übernehmen und danach die eigenen Änderungen noch einmal teilen
+    const message = errText(error);
+    if (/neuere Pack-Version|hat sich geändert/.test(message) && autoApplyPackUpdates()) {
+      toast('Jemand anderes hat das Pack gerade auch geändert. Modstack übernimmt das zuerst und teilt deine Änderung danach.');
+      retryShareAfterApply.add(id);
+      setTimeout(updatePackSyncStatus, 500);
+    } else toast(message, true);
+  }
   finally {
     publishingSync = false;
     if (pendingSyncChanges.size) queueMicrotask(sendPendingSync);
