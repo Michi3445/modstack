@@ -47,16 +47,6 @@ async function drawSkinFront(canvas, data, slim) {
   if (wide) { part(20, 36, 8, 12, 4, 8); part(44, 36, aw, 12, ax, 8); part(52, 52, aw, 12, 12, 8); part(4, 36, 4, 12, 4, 20); part(4, 52, 4, 12, 8, 20); }
 }
 
-// Bewegungen für die große Vorschau
-const SKIN_POSES = [['idle', 'Stehen', 'IdleAnimation'], ['walk', 'Gehen', 'WalkingAnimation'], ['run', 'Rennen', 'RunningAnimation'], ['wave', 'Winken', 'WaveAnimation'], ['fly', 'Fliegen', 'FlyingAnimation']];
-let skinPose = 'idle';
-function applySkinPose() {
-  if (!skinPreview) return;
-  const pose = SKIN_POSES.find(([k]) => k === skinPose) || SKIN_POSES[0];
-  const Anim = S.animations === false ? null : skinview3d[pose[2]];
-  try { skinPreview.animation = Anim ? new Anim() : null; } catch { skinPreview.animation = null; }
-}
-
 async function mountSkinPreview(host, skin) {
   disposeSkinPreview();
   host.innerHTML = '';
@@ -72,7 +62,7 @@ async function mountSkinPreview(host, skin) {
   v.camera.position.set(Math.sin(a) * d, 6, Math.cos(a) * d); v.camera.lookAt(0, 0, 0); if (v.controls.update) v.controls.update();
   v.controls.enableZoom = false; v.controls.enablePan = false;
   v.autoRotate = S.animations !== false; v.autoRotateSpeed = 0.5;
-  applySkinPose();
+  if (S.animations !== false && skinview3d.IdleAnimation) v.animation = new skinview3d.IdleAnimation();
 }
 
 async function loadCurrentSkin() {
@@ -97,7 +87,6 @@ async function renderSkins() {
     <div class="sk2-body">
       <section class="sk2-stage">
         <div class="sk2-view" id="skView"><span class="spin"></span></div>
-        <div class="sk2-poses" id="skPoses"></div>
         <div class="sk2-info" id="skInfo"></div>
       </section>
       <section class="sk2-side">
@@ -108,7 +97,6 @@ async function renderSkins() {
     </div></div>`;
   $('#skAddPlayer').onclick = addPlayerSkin;
   $('#skFind').oninput = () => drawSkinGrid();
-  drawSkinPoses();
   const [list] = await Promise.all([call('skins:list', undefined, true).catch(() => []), msState ? null : refreshMsState()]);
   const current = skinCurrent || await loadCurrentSkin();
   if (view !== 'skins') return;
@@ -134,18 +122,6 @@ function drawSkinAccount() {
     const b = document.createElement('button'); b.className = 'primary sm'; b.textContent = 'Mit Microsoft anmelden';
     b.onclick = (e) => { e.stopPropagation(); openSettings('general'); };
     box.append(t, b); box.onclick = null; box.title = '';
-  }
-}
-
-function drawSkinPoses() {
-  const box = $('#skPoses'); if (!box) return;
-  box.replaceChildren();
-  if (S.animations === false) return;
-  for (const [k, label] of SKIN_POSES) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.className = k === skinPose ? 'on' : '';
-    b.onclick = () => { skinPose = k; applySkinPose(); drawSkinPoses(); };
-    box.append(b);
   }
 }
 
