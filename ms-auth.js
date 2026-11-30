@@ -1,7 +1,7 @@
-// Experimentell: Microsoft-Anmeldung, um den Minecraft-Skin direkt aus Modstack zu ändern.
+// Microsoft-Anmeldung: Skins direkt wechseln und Minecraft ohne Launcher starten.
 // Anmeldung per Gerätecode: Man bestätigt im Browser auf microsoft.com, Modstack sieht nie das Passwort.
 // Microsoft lässt nur Apps zu, die Mojang freigegeben hat. Modstack nutzt seine eigene Azure-App
-// (DEFAULT_CLIENT_ID); unter Experimentell kann man eine andere ID eintragen (msClientId). Gespeichert wird nur das Refresh-Token, verschlüsselt mit Windows (safeStorage).
+// (DEFAULT_CLIENT_ID); unter Minecraft-Konto › Erweitert kann man eine andere ID eintragen (msClientId). Gespeichert wird nur das Refresh-Token, verschlüsselt mit Windows (safeStorage).
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -23,10 +23,8 @@ module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage,
   let pending = null;     // laufende Anmeldung { cancel, done }
 
   const clientId = () => String(settings().msClientId || '').trim() || DEFAULT_CLIENT_ID;
-  const enabled = () => settings().msLogin === true;
   const need = () => {
-    if (!enabled()) throw new Error('Die Microsoft-Anmeldung ist in den Einstellungen unter „Experimentell“ ausgeschaltet.');
-    if (!/^[0-9a-f-]{36}$/i.test(clientId())) throw new Error('Die eigene App-ID unter „Experimentell“ ist ungültig. Lass das Feld leer, um die Modstack-App zu nutzen.');
+    if (!/^[0-9a-f-]{36}$/i.test(clientId())) throw new Error('Die eigene App-ID unter Einstellungen › Minecraft-Konto › Erweitert ist ungültig. Lass das Feld leer, um die Modstack-App zu nutzen.');
   };
 
   function readStore() {
@@ -85,7 +83,7 @@ module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage,
     need();
     if (mc && mc.expires > Date.now()) return mc;
     const store = readStore();
-    if (!store || store.clientId !== clientId()) throw new Error('Bitte melde dich zuerst mit Microsoft an.');
+    if (!store || store.clientId !== clientId()) throw new Error('Melde dich unter Einstellungen › Minecraft-Konto mit Microsoft an (oder schalte „Minecraft ohne Launcher starten“ aus).');
     const res = await form(MS + '/token', { client_id: clientId(), grant_type: 'refresh_token', refresh_token: store.refresh, scope: SCOPE });
     if (!res.ok) { writeStore(null); throw new Error('Die Anmeldung ist abgelaufen. Bitte melde dich neu an.'); }
     writeStore({ clientId: clientId(), refresh: res.data.refresh_token || store.refresh });
@@ -95,8 +93,8 @@ module.exports = function registerMsAuth({ ipc, userData, settings, safeStorage,
   const publicProfile = () => mc && { name: mc.profile.name, id: mc.profile.id, skin: (mc.profile.skins || []).find((s) => s.state === 'ACTIVE') || null };
 
   ipc.handle('ms:status', async () => {
-    const out = { enabled: enabled(), hasClientId: !!clientId(), saved: !!readStore(), pending: !!pending, profile: null, error: null };
-    if (out.enabled && out.saved) { try { await session(); out.profile = publicProfile(); } catch (e) { out.error = e.message; } }
+    const out = { enabled: true, hasClientId: !!clientId(), saved: !!readStore(), pending: !!pending, profile: null, error: null };
+    if (out.saved) { try { await session(); out.profile = publicProfile(); } catch (e) { out.error = e.message; } }
     return out;
   });
 

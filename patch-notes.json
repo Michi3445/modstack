@@ -2,6 +2,14 @@
   "version": "1.35.0",
   "changes": [
     {
+      "title": "Mit Microsoft anmelden",
+      "text": "Neu unter Einstellungen › Minecraft-Konto: Melde dich mit deinem Microsoft-Konto an (im Browser, Modstack sieht dein Passwort nie). Dann wechselst du Skins mit einem Klick und kannst Minecraft ohne den Mojang-Launcher starten. Nicht mehr experimentell: Mojang hat Modstack offiziell freigegeben."
+    },
+    {
+      "title": "Skins neu gestaltet",
+      "text": "Große 3D-Vorschau mit Bewegungen (Stehen, Gehen, Rennen, Winken, Fliegen), dein aktueller Skin oben, die Sammlung darunter mit Kachel zum Hinzufügen und Suche. Ein großer „Anziehen“-Knopf, Classic oder Slim mit Erklärung."
+    },
+    {
       "title": "Freunde in der Leiste",
       "text": "Links erscheinen die Köpfe deiner Freunde, die gerade online sind, mit grünem Punkt (blau, wenn sie spielen). Ein Klick öffnet den Chat."
     },

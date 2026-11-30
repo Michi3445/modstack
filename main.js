@@ -1774,7 +1774,7 @@ function launcherRunning() {
 
 ipcMain.handle('play', (id) => instanceWork(id, async () => {
   const initial = readInst(id);
-  if (appSettings().msLogin === true && appSettings().directLaunch === true) return playDirect(initial);
+  if (appSettings().directLaunch === true) return playDirect(initial);
   if (await launcherRunning()) {
     throw new Error('Der Mojang-Launcher laeuft noch. Bitte schliessen, sonst ueberschreibt er das Profil.');
   }
@@ -1823,7 +1823,7 @@ ipcMain.handle('play', (id) => instanceWork(id, async () => {
   return true;
 }));
 
-// Experimentell: ohne Mojang-Launcher starten (Microsoft-Anmeldung nötig)
+// Ohne Mojang-Launcher starten (Microsoft-Anmeldung nötig)
 const directLauncher = require('./direct-launch')({ mcDir, preparation: gamePreparation, ensureJava, readZip, status });
 async function playDirect(initial) {
   const auth = await msAuth.minecraftSession();

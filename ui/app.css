@@ -1124,3 +1124,64 @@
   #railMe .message-avatar { flex: none; width: 38px; height: 38px; border-radius: 12px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
   @media (max-height: 700px) { #railFriends { display: none !important; } }
   #rail { overflow: hidden; }
+
+  /* ---------- Skins (neu) ---------- */
+  .sk2 { padding: 20px 26px; max-width: 1180px; }
+  .sk2-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .sk2-head h2 { margin: 0; font-size: 22px; }
+  .sk2-head p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+  .sk2-account { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-l); background: var(--bg2); border: 1px solid var(--line); cursor: pointer; }
+  .sk2-account div { display: flex; flex-direction: column; }
+  .sk2-account small { color: var(--muted); font-size: 11px; }
+  .sk2-account .message-avatar { flex: none; width: 34px; height: 34px; border-radius: 10px; }
+  .sk2-body { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .sk2-stage { position: sticky; top: 0; padding: 14px 16px 16px; border-radius: var(--r-l); background: radial-gradient(120% 70% at 50% 18%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--bg2); border: 1px solid var(--line); }
+  .sk2-view { height: 340px; display: grid; place-items: center; cursor: grab; }
+  .sk2-view:active { cursor: grabbing; }
+  .sk2-poses { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 4px 0 12px; }
+  .sk2-poses button { background: transparent; border: 1px solid transparent; color: var(--muted); font-size: 11.5px; padding: 3px 9px; border-radius: 12px; }
+  .sk2-poses button:hover { color: var(--text); }
+  .sk2-poses button.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .sk2-title { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .sk2-title h3 { margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sk2-model { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+  .sk2-model button { display: flex; flex-direction: column; gap: 1px; padding: 7px 0; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .sk2-model button small { font-size: 10.5px; opacity: .75; }
+  .sk2-model button.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .sk2-model button:disabled { opacity: .55; cursor: default; }
+  .sk2-main > button.big { width: 100%; padding: 11px 0; font-size: 14px; font-weight: 600; }
+  .sk2-worn { text-align: center; padding: 10px; border-radius: var(--r-m); background: color-mix(in srgb, #3fb27f 14%, transparent); color: #5fd39e; font-weight: 600; }
+  .sk2-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+  .danger-text { color: #ff8f88 !important; }
+  .sk2-note { margin: 10px 0 0; font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.45; }
+  .sk2-side h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .sk2-current { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .sk2-libhead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .sk2-libhead h3 { margin: 0; flex: 1; }
+  .sk2-libhead input { width: 160px; }
+  .sk2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .skin-card { position: relative; }
+  .skin-card.current { border-color: color-mix(in srgb, #3fb27f 55%, transparent); }
+  .skin-card.current.on { border-color: #3fb27f; }
+  .sk2-badge { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 12px; }
+  .sk2-add { border: 1.5px dashed color-mix(in srgb, var(--line) 100%, #ffffff18) !important; background: transparent !important; justify-content: center; min-height: 168px; color: var(--muted) !important; }
+  .sk2-add span { font-size: 30px; line-height: 1; color: var(--accent); }
+  .sk2-add:hover { border-color: var(--accent) !important; color: var(--text) !important; }
+  @media (max-width: 900px) { .sk2-body { grid-template-columns: 1fr; } .sk2-stage { position: static; } }
+
+  /* ---------- Einstellungen › Minecraft-Konto ---------- */
+  .acc-intro { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.5; max-width: 560px; }
+  .acc-row { display: flex; align-items: center; gap: 12px; }
+  .acc-row > div { flex: 1; display: flex; flex-direction: column; }
+  .acc-row small { color: var(--muted); font-size: 11.5px; }
+  .acc-row .message-avatar { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+  .acc-code { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 10px; }
+  .acc-code b { font-size: 26px; letter-spacing: 4px; font-family: "Cascadia Code", Consolas, monospace; color: var(--text); }
+  .acc-code small { color: var(--muted); font-size: 12px; }
+  .acc-err { display: block; color: var(--warn); margin: 0 0 8px; }
+  .acc-adv { margin-top: 8px; }
+  .acc-adv summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .sk2-add b { font-size: 12.5px; }
+  .sk2-add small { white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.3; padding: 0 6px; }
+  .sk2-view { height: 300px; }
+  .acc-row .opts { flex: none; margin: 0; }

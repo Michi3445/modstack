@@ -1,4 +1,4 @@
-// Experimentell: Minecraft ohne den Mojang-Launcher starten (wie Prism oder CurseForge).
+// Minecraft ohne den Mojang-Launcher starten (wie Prism oder CurseForge).
 // Braucht ein Minecraft-Token aus der Microsoft-Anmeldung (ms-auth.js).
 // Ablauf: Version + Loader zusammenführen, fehlende Dateien laden, Natives entpacken, Java starten.
 const fs = require('node:fs');

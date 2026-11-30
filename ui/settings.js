@@ -389,9 +389,9 @@ async function setS(patch) { S = await call('settings:set', patch); applySetting
 
 let setSec = 'design', setQuery = '';
 const SET_GROUPS = [
-  ['Modstack', [['general', 'Allgemein'], ['design', 'Oberfläche & Design']]],
+  ['Modstack', [['general', 'Minecraft-Konto'], ['design', 'Oberfläche & Design']]],
   ['Minecraft', [['defaults', 'Modpack-Standards'], ['play', 'Spielstart'], ['keybinds', 'Tastenbelegung']]],
-  ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['experimental', 'Experimentell'], ['about', 'Über Modstack']]],
+  ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['about', 'Über Modstack']]],
 ];
 const SECS = SET_GROUPS.flatMap(([group, sections]) => sections.map(([key, label]) => [key, label, group]));
 function selectSetting(key) {
@@ -606,12 +606,7 @@ const SET_BUILD = {
       c.append(fold);
     }
   },
-  general(c) {
-    const inp = document.createElement('input'); inp.style.width = '320px'; inp.placeholder = account ? account.name + ' (aus dem Launcher)' : 'Spielername';
-    inp.value = S.playerName || ''; inp.spellcheck = false;
-    inp.onchange = () => setS({ playerName: inp.value.trim() });
-    c.appendChild(sec('Spielername', account ? 'Wird automatisch aus dem Minecraft-Launcher gelesen. Nur ausfüllen, wenn ein anderer Name angezeigt werden soll.' : 'Kein Konto im Minecraft-Launcher gefunden. Trag deinen Namen ein, um deinen Skin zu sehen.', inp));
-  },
+  general() {},   // wird in ui/account.js gebaut (Minecraft-Konto)
   updates(c) {
     const info = appUpdateInfo;
     const controls = btns([
