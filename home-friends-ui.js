@@ -216,7 +216,10 @@ async function refreshHomeFriendSkins() {
         if (homeFriendsLayer !== layer) { if (homeFriendModels.get(entry.uid) === model) homeFriendModels.delete(entry.uid); return; }
         if (!skin?.skin) { homeFriendModels.delete(entry.uid); continue; }
         const canvas = document.createElement('canvas');
-        tile.append(canvas, label, pack); layer.append(tile);
+        // Klickfläche genau über der Figur (wird laufend an die Bewegung angepasst)
+        const hit = document.createElement('i'); hit.className = 'hf-hit';   // Klick landet über das Elternelement bei tile.onclick
+        model.hit = hit;
+        tile.append(canvas, hit, label, pack); layer.append(tile);
         const viewer = new skinview3d.SkinViewer({ canvas, width: 105, height: 162 });
         limitViewerFps(viewer, 30);
         model.viewer = viewer;
@@ -239,6 +242,32 @@ async function refreshHomeFriendSkins() {
   }
   finally { if (homeFriendsLoading === layer) homeFriendsLoading = undefined; }
 }
+
+// Die Figur füllt ihr Bild nicht aus und bewegt sich: die Klickfläche folgt ihrem sichtbaren Umriss
+function updateHomeFriendHitbox(model) {
+  const { viewer, hit } = model;
+  if (!viewer || !hit || !hit.isConnected) return;
+  const canvas = viewer.canvas, V = viewer.camera.position.constructor;
+  viewer.playerObject.updateMatrixWorld(true);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  viewer.playerObject.traverseVisible((obj) => {
+    const g = obj.geometry;
+    if (!obj.isMesh || !g) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox;
+    for (const cx of [b.min.x, b.max.x]) for (const cy of [b.min.y, b.max.y]) for (const cz of [b.min.z, b.max.z]) {
+      const v = new V(cx, cy, cz).applyMatrix4(obj.matrixWorld).project(viewer.camera);
+      const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+  });
+  if (!Number.isFinite(x0)) return;
+  const pad = 4;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w, x1 + pad); y1 = Math.min(h, y1 + pad);
+  hit.style.cssText = `left:${canvas.offsetLeft + x0}px;top:${canvas.offsetTop + y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+}
+setInterval(() => { if (!document.hidden && view === 'home') for (const model of homeFriendModels.values()) updateHomeFriendHitbox(model); }, 250);
 
 setInterval(refreshHomeFriendSkins, 25000);
 setInterval(animateHomeFriends, 1600);

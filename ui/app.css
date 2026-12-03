@@ -1231,3 +1231,12 @@
   .mv-row small { color: var(--muted); font-size: 11.5px; }
   .mv-row.on b { color: #5fd39e; }
   .mv-box { clear: both; }
+  /* Freunde auf der Startseite: nur die Figur selbst und der Name sind anklickbar */
+  .home-friend-skin { pointer-events: none !important; position: absolute; }
+  .home-friend-skin .hf-hit { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 8px; }
+  .home-friend-skin > span, .home-friend-skin .home-friend-pack { pointer-events: auto; cursor: pointer; }
+  .home-friend-skin:has(.hf-hit:hover) { opacity: 1; }
+  .home-friend-skin.offline:has(.hf-hit:hover) { opacity: .8; }
+  /* Die Freunde liegen über der großen Figur: ihre Klickflächen sind jetzt genau so groß wie die Figuren, die eigene Figur bleibt drehbar */
+  .home-skins .friends-skins { z-index: 2; }
+  .home-skins #hSkin { z-index: 1; }

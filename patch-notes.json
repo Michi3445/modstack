@@ -1,17 +1,9 @@
 {
-  "version": "1.36.0",
+  "version": "1.36.1",
   "changes": [
     {
-      "title": "Was lädt gerade?",
-      "text": "Klick auf den Lade-Ring in der linken Leiste: Ein Fenster zeigt, was gerade geladen wird, wie weit es ist (zum Beispiel 12 von 40, 30 %) und wie lange es schon läuft."
-    },
-    {
-      "title": "Modpack-Seiten",
-      "text": "Klick auf ein Modpack öffnet seine Seite: Beschreibung, Bilder, Downloads und alle Versionen. Du kannst auch ältere Versionen installieren, nach Minecraft-Version filtern und Beta-Versionen einblenden."
-    },
-    {
-      "title": "Mod-Versionen wählen",
-      "text": "In der Detailseite jedes Mods gibt es jetzt „Versionen“: eine bestimmte Version installieren oder einen installierten Mod auf eine ältere oder neuere Version wechseln. Vorher wird eine Sicherung angelegt."
+      "title": "Freunde genau anklicken",
+      "text": "Die Freunde-Figuren auf der Startseite lassen sich jetzt genau dort anklicken, wo man sie sieht. Vorher lag die große eigene Figur über den inneren Freunden und die Klickfläche war größer als die Figur."
     }
   ]
 }
