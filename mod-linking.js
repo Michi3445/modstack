@@ -40,7 +40,7 @@ function jarMeta(data, readZip) {
   if (ql && ql.id) return { id: String(ql.id), name: String((ql.metadata && ql.metadata.name) || ''), version: String(ql.version || '') };
   const toml = text('META-INF/neoforge.mods.toml') || text('META-INF/mods.toml');
   if (toml) {
-    const section = toml.split(/^\s*\[\[\s*mods\s*\]\]\s*$/m)[1] || '';
+    const section = toml.split(/^\s*\[\[\s*mods\s*\]\](?:\s*#.*)?\s*$/m)[1] || '';
     const id = tomlValue(section, 'modId');
     if (!id) return null;
     let version = tomlValue(section, 'version') || '';
@@ -128,13 +128,30 @@ async function linkOpenMods(inst, deps) {
     if ((x.m.kind || 'mod') === 'mod') {
       const meta = jarMeta(x.data, deps.readZip);
       if (meta) {
-        for (const slug of slugCandidates(meta.id)) {
-          let p;
-          try { p = await deps.getJson(`${deps.MR}/project/${encodeURIComponent(slug)}`); } catch { continue; }
+        // Erst Slug = Mod-ID, dann Modrinth-Suche nach Name/ID (z.B. "sereneseasons" -> "serene-seasons").
+        // Verknuepft wird in beiden Faellen nur bei passender Version.
+        const tried = new Set();
+        const candidates = async function* () {
+          for (const slug of slugCandidates(meta.id)) {
+            try { yield await deps.getJson(`${deps.MR}/project/${encodeURIComponent(slug)}`); } catch {}
+          }
+          const facets = JSON.stringify([['project_type:mod'], ['versions:' + inst.mc], deps.loaders.map((l) => 'categories:' + l)]);
+          for (const q of [...new Set([meta.name, meta.id.replace(/[_-]+/g, ' ')].filter((q) => q && q.length >= 3))]) {
+            let hits = [];
+            try { hits = (await deps.getJson(`${deps.MR}/search?query=${encodeURIComponent(q)}&facets=${encodeURIComponent(facets)}&limit=3`)).hits || []; } catch {}
+            for (const h of hits) yield { id: h.project_id, slug: h.slug, title: h.title, icon_url: h.icon_url, project_type: h.project_type, game_versions: h.versions, loaders: h.categories };
+          }
+        };
+        for await (const p of candidates()) {
+          if (!p || tried.has(p.id)) continue;
+          tried.add(p.id);
           if (!projectFits(p, inst, deps.loaders) || taken.has(p.id)) continue;
           let vs = [];
           try { vs = await deps.getJson(`${deps.MR}/project/${p.id}/version?game_versions=${encodeURIComponent(JSON.stringify([inst.mc]))}&loaders=${encodeURIComponent(JSON.stringify(deps.loaders))}`); } catch { continue; }
-          const v = vs.find((y) => versionMatches(y, x.m.file, meta.version));
+          // Name muss passen (Titel oder Slug = Mod-Name oder Mod-ID); sonst nur bei identischem Dateinamen
+          const nameOk = [norm(p.title), norm(p.slug)].some((n) => n && (n === norm(meta.name) || n === norm(meta.id)));
+          const sameFile = (y) => (y.files || []).some((f) => String(f.filename || '').toLowerCase() === String(x.m.file).toLowerCase());
+          const v = vs.find((y) => sameFile(y) || (nameOk && versionMatches(y, x.m.file, meta.version)));
           if (v) { setLink(x.m, v, p); taken.add(p.id); ok = true; break; }
         }
       }

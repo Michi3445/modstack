@@ -13,6 +13,7 @@ test('liest Mod-ID und Version aus fabric.mod.json und mods.toml', () => {
   assert.deepEqual(jarMeta(jar({ 'META-INF/mods.toml': toml, 'META-INF/MANIFEST.MF': 'Implementation-Version: 0.5.1.f\n' }), fakeZip),
     { id: 'create', name: 'Create', version: '0.5.1.f' });
   assert.equal(jarMeta(jar({ 'pack.mcmeta': '{}' }), fakeZip), null);
+  assert.equal(jarMeta(jar({ 'META-INF/neoforge.mods.toml': '[[mods]] #mandatory\nmodId="minecolonies"\nversion="1.1"\n' }), fakeZip).id, 'minecolonies');
 });
 
 test('Versionsvergleich: gleicher Dateiname oder gleiche Nummer, aber keine Teiltreffer', () => {
