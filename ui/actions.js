@@ -132,7 +132,11 @@ async function checkUpdates() {
   catch { return; }
   finally { checkingInstance = undefined; syncUpdateSearchButtons(); }
   upd[id] = res;
-  setBar(res.length + ' Update(s) verfügbar'); toast(res.length ? res.length + ' Update(s) verfügbar' : 'Alles aktuell');
+  await load().catch(() => {}); // neu mit Modrinth verknuepfte Mods anzeigen
+  const inst = insts.find((i) => i.id === id);
+  const cfOnly = inst ? inst.mods.filter((m) => m.cf && !m.projectId).length : 0;
+  const note = cfOnly ? ` · ${cfOnly} CurseForge-Mod${cfOnly > 1 ? 's' : ''} ohne Update-Prüfung` : '';
+  setBar(res.length + ' Update(s) verfügbar' + note); toast((res.length ? res.length + ' Update(s) verfügbar' : 'Alles aktuell') + note);
   refreshUpdBadges();
 }
 async function updateAll() {

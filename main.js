@@ -637,8 +637,31 @@ ipcMain.handle('mr:install', ({ id, projectId, kind, versionId }) => instanceWor
   return { inst: readInst(id), warnings };
 }));
 
+// Eintraege ohne Modrinth-Verknuepfung (CurseForge-Import, manuell) nachtraeglich zuordnen
+const modLinking = require('./mod-linking');
+// locked: Aufrufer haelt die Instanz-Sperre schon (sonst wuerde instanceWork auf sich selbst warten)
+function linkOpenMods(id, locked) {
+  const run = async () => {
+    const inst = readInst(id);
+    const res = await modLinking.linkOpenMods(inst, {
+      MR, readZip, getJson, loaders: loaderList(inst),
+      sha1: (buf) => crypto.createHash('sha1').update(buf).digest('hex'),
+      readFile: (m) => { try { return fs.readFileSync(entryPath(id, m)); } catch { return null; } },
+      postJson: async (url, body) => {
+        const r = await fetch(url, { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      },
+    });
+    if (res.changed) saveInst(inst);
+    return inst;
+  };
+  return locked ? run() : instanceWork(id, run);
+}
+
 // Prueft alle Modrinth-Eintraege einer Instanz; meldet nur echte Updates (neuer als die installierte Version)
-async function checkInst(inst, quiet) {
+async function checkInst(inst, quiet, locked) {
+  try { inst = await linkOpenMods(inst.id, locked); } catch {}
   const managed = inst.sync?.role === 'member' && appSettings().packSync !== false ? new Set(inst.sync.managed || []) : new Set();
   const list = inst.mods.filter((m) => m.projectId && m.versionId && !managed.has(m.projectId));
   if (!list.length) return [];
@@ -677,6 +700,7 @@ async function applyUpdate(id, old, version) {
   const file = version.files?.find((x) => x.primary) || version.files?.[0];
   if (!file || version.project_id !== old.projectId) throw new Error('Die Version gehört nicht zum installierten Mod.');
   const next = { ...old, file: modFile(file.filename), versionId: version.id, version: version.version_number };
+  delete next.cf; delete next.mrTry; // Datei kommt jetzt von Modrinth
   const stage = path.join(instDir(id), '.download-' + crypto.randomUUID());
   try {
     await downloadModrinth(file, stage);
@@ -729,8 +753,8 @@ ipcMain.handle('mr:setVersion', ({ id, projectId, versionId }) => instanceWork(i
 }));
 
 ipcMain.handle('mr:updateAll', (id) => instanceWork(id, async () => {
+  const ups = await checkInst(readInst(id), true, true);
   const inst = readInst(id);
-  const ups = await checkInst(inst, true);
   if (ups.length) await backups.beforeUpdate(id);
   let count = 0, done = 0;
   const failed = [];
