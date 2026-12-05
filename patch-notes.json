@@ -1,13 +1,13 @@
 {
-  "version": "1.36.1",
+  "version": "1.36.2",
   "changes": [
     {
-      "title": "CurseForge-Codes funktionieren wieder",
-      "text": "CurseForge vergibt jetzt Teilen-Codes mit Bindestrich (zum Beispiel S0RmX-co). Modstack hat diese Codes abgelehnt. Jetzt lassen sie sich wieder importieren."
+      "title": "Updates für CurseForge- und eigene Mods",
+      "text": "CurseForge-Mods und manuell hinzugefügte Mods werden bei der Update-Prüfung nachträglich auf Modrinth gesucht und bekommen dann Updates."
     },
     {
-      "title": "Freunde genau anklicken",
-      "text": "Die Freunde-Figuren auf der Startseite lassen sich jetzt genau dort anklicken, wo man sie sieht. Vorher lag die große eigene Figur über den inneren Freunden und die Klickfläche war größer als die Figur."
+      "title": "Nur auf CurseForge",
+      "text": "Mods, die es nur auf CurseForge gibt, sind als „keine Updates“ markiert."
     }
   ]
 }
