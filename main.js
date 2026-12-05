@@ -1437,7 +1437,7 @@ async function importProfileZip(buf, fallbackName) {
 
 ipcMain.handle('cf:importCode', async (code) => {
   const c = String(code || '').trim();
-  if (!/^[A-Za-z0-9]{4,32}$/.test(c)) throw new Error('Ungueltiger Code');
+  if (!/^[A-Za-z0-9_-]{4,32}$/.test(c)) throw new Error('Ungueltiger Code');
   status('Hole Profil zum Code ...');
   const r = await fetch('https://api.curseforge.com/v1/shared-profile/' + encodeURIComponent(c), { headers: { 'User-Agent': UA } });
   if (r.status === 404) throw new Error('Code nicht gefunden. Codes sind nur 7 Tage gueltig.');

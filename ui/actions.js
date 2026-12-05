@@ -253,7 +253,7 @@ $('#cfCode').oninput = () => {
   hint.className = '';
   if (!c) hint.textContent = '';
   else if (/^ms1-[A-Za-z0-9_-]{10,}/i.test(c.replace(/\s+/g, ''))) { hint.textContent = '✓ Modstack-Code erkannt'; hint.className = 'ok'; }
-  else if (/^[A-Za-z0-9]{6,12}$/.test(c)) { hint.textContent = '✓ Sieht aus wie ein CurseForge-Code'; hint.className = 'ok'; }
+  else if (/^[A-Za-z0-9_-]{4,32}$/.test(c.replace(/\s+/g, ''))) { hint.textContent = '✓ Sieht aus wie ein CurseForge-Code'; hint.className = 'ok'; }
   else { hint.textContent = 'Das sieht nicht wie ein Code aus. Ein Modstack-Code beginnt mit MS1-.'; hint.className = 'warn'; }
 };
 $('#cfFriends').onclick = () => { $('#cfDlg').close(); setView('friends'); };
