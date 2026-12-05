@@ -124,7 +124,8 @@ function render() {
 }
 
 function modTag(m) {
-  if (m.cf) return ['cf', 'CurseForge'];
+  // CurseForge-Mods bekommen Updates nur, wenn sie auf Modrinth gefunden wurden
+  if (m.cf) return m.projectId ? ['cf', 'CurseForge', 'Updates kommen über Modrinth'] : ['cf', 'CurseForge · keine Updates', 'Diese Mod gibt es nicht passend auf Modrinth. Updates für reine CurseForge-Mods gehen erst mit dem offiziellen CurseForge-Zugang.'];
   if (m.projectId) return ['mr', 'Modrinth'];
   return ['man', 'Manuell'];
 }
@@ -183,14 +184,14 @@ function drawMods() {
     modPageRow(r, openDetails);
     r.innerHTML = '<div class="ph">▣</div><div class="t"><b></b><span></span></div>' + (u ? '<button class="primary sm upbtn">Aktualisieren</button>' : '') + '<button type="button" class="ghost sm mod-details">Details</button><div class="sw" title="Ein/Aus"></div><button class="iconbtn more" title="Mehr">⋯</button>';
     if (m.icon) { const im = document.createElement('img'); im.src = m.icon; im.alt = ''; im.onerror = () => im.replaceWith(Object.assign(document.createElement('div'), { className: 'ph', textContent: '▣' })); r.firstChild.replaceWith(im); }
-    const [cls, lbl] = modTag(m);
+    const [cls, lbl, tip] = modTag(m);
     const b = r.querySelector('b');
     const details = syncButton(m.title, openDetails);
     details.className = 'mod-title-button'; b.append(details);
     const detailsButton = r.querySelector('.mod-details');
     detailsButton.setAttribute('aria-label', 'Details zu ' + m.title);
     detailsButton.onclick = openDetails;
-    b.insertAdjacentHTML('beforeend', `<span class="tag ${cls}">${lbl}</span>`);
+    b.insertAdjacentHTML('beforeend', `<span class="tag ${cls}"${tip ? ` title="${tip}"` : ''}>${lbl}</span>`);
     if (kindOf(m) !== 'mod') b.insertAdjacentHTML('beforeend', `<span class="tag man">${KIND[kindOf(m)]}</span>`);
     if (S.packSync !== false && cur.sync && packSyncState.get(cur.id)?.extraFiles.includes(m.file)) {
       { const st = packSyncState.get(cur.id); b.insertAdjacentHTML('beforeend', st.revision > st.current ? '<span class="tag man">Nur bei dir</span>' : '<span class="tag upd">Noch nicht geteilt</span>'); }
