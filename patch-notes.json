@@ -2,6 +2,10 @@
   "version": "1.36.1",
   "changes": [
     {
+      "title": "CurseForge-Codes funktionieren wieder",
+      "text": "CurseForge vergibt jetzt Teilen-Codes mit Bindestrich (zum Beispiel S0RmX-co). Modstack hat diese Codes abgelehnt. Jetzt lassen sie sich wieder importieren."
+    },
+    {
       "title": "Freunde genau anklicken",
       "text": "Die Freunde-Figuren auf der Startseite lassen sich jetzt genau dort anklicken, wo man sie sieht. Vorher lag die große eigene Figur über den inneren Freunden und die Klickfläche war größer als die Figur."
     }
