@@ -836,6 +836,91 @@ ipcMain.handle('mods:remove', ({ id, file }) => instanceWork(id, () => {
   return readInst(id);
 }));
 
+// Mod ohne Modrinth-Verknüpfung durch eine selbst geladene Datei ersetzen (z. B. neue Version
+// von der CurseForge-Seite). Alte Datei kommt in den Verlauf, damit Rückgängig geht.
+ipcMain.handle('mods:replaceFile', async ({ id, file }) => {
+  const res = await dialog.showOpenDialog(win, { title: 'Neue Datei wählen', filters: [{ name: 'Mod-Datei', extensions: ['jar', 'zip'] }], properties: ['openFile'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  return replaceModFile(id, file, res.filePaths[0]);
+});
+function replaceModFile(id, file, src) {
+  return instanceWork(id, async () => {
+    const inst = readInst(id);
+    const old = inst.mods.find((x) => x.file === file);
+    if (!old) throw new Error('Mod nicht gefunden');
+    if (old.projectId) throw new Error('Dieser Mod kommt von Modrinth. Wechsle die Version auf der Mod-Seite.');
+    const name = modFile(path.basename(src));
+    const kind = kindOf(old);
+    if (kind === 'mod' && !/\.jar$/i.test(name)) throw new Error('Eine Mod muss eine .jar-Datei sein.');
+    if (inst.mods.some((x) => x !== old && x.file === name && kindOf(x) === kind)) throw new Error('„' + name + '“ ist schon in dieser Instanz.');
+    const data = fs.readFileSync(src);
+    const current = fs.readFileSync(entryPath(id, old), { flag: 'r' });
+    if (crypto.createHash('sha1').update(data).digest('hex') === crypto.createHash('sha1').update(current).digest('hex')) {
+      status(old.title + ' ist schon genau diese Datei');
+      return { inst, same: true, warnings: [] };
+    }
+    const warn = kind === 'mod' ? loaderWarning(inst, old.title, jarLoaders(data)) : null;
+    await backups.beforeUpdate(id);
+    const next = { ...old, file: name };
+    delete next.mrTry; delete next.versionId; delete next.version;
+    if (next.cf) next.cf = { projectId: next.cf.projectId };      // alte Datei-Nummer passt nicht mehr
+    else next.slot = old.slot || old.file;                        // damit Rückgängig denselben Eintrag findet
+    if (kind === 'mod') {
+      const meta = modLinking.jarMeta(data, readZip);
+      if (meta && meta.version && !/\$\{/.test(meta.version)) next.version = meta.version.slice(0, 60);
+      if (meta && meta.name && !/\$\{/.test(meta.name)) next.title = meta.name.slice(0, 100); // alter Titel nennt oft die alte Version
+    }
+    const stage = path.join(instDir(id), '.download-' + crypto.randomUUID());
+    try {
+      fs.writeFileSync(stage, data, { flag: 'wx' });
+      history.replace(inst, old, next, stage);
+    } finally { fs.rmSync(stage, { force: true }); }
+    packChanged(id);
+    status(old.title + ': Datei ersetzt durch ' + name);
+    return { inst: readInst(id), warnings: warn ? [warn] : [] };
+  });
+}
+
+// CurseForge-Dateiliste einer Mod im normalen Browser öffnen, gefiltert auf Minecraft-Version
+// und Loader. Die Adresse braucht den Namen der Mod; den liefert die Weiterleitung von
+// curseforge.com/projects/<nummer>, die dafür einmal unsichtbar geladen wird (wie ein Link im
+// Browser). Es wird keine CurseForge-Schnittstelle abgefragt.
+const CF_LOADER_TYPE = { forge: 1, fabric: 4, neoforge: 6 };
+const cfSlugCache = new Map();
+function cfProjectPage(projectId) {
+  return new Promise((resolve) => {
+    const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false, images: false } });
+    let done = false;
+    const finish = (hit) => {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      try { w.destroy(); } catch {}
+      resolve(hit);
+    };
+    const timer = setTimeout(() => finish(null), 10000);
+    const check = (url) => {
+      const m = /^https:\/\/www\.curseforge\.com\/minecraft\/(mc-mods|texture-packs|shaders|customization)\/([a-z0-9][a-z0-9-]{0,100})(?:[/?#]|$)/i.exec(String(url || ''));
+      if (m) finish({ section: m[1], slug: m[2] });
+    };
+    w.webContents.on('will-redirect', (e, url) => check(e.url || url));
+    w.webContents.on('did-navigate', (e, url) => { check(url); finish(null); });
+    w.webContents.on('did-fail-load', () => finish(null));
+    w.loadURL('https://www.curseforge.com/projects/' + projectId).catch(() => {});
+  });
+}
+ipcMain.handle('cf:openFiles', async ({ projectId, mc, loader }) => {
+  const pid = Number(projectId);
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error('Ungültige CurseForge-Nummer.');
+  let hit = cfSlugCache.get(pid);
+  if (!hit) { hit = await cfProjectPage(pid); if (hit) cfSlugCache.set(pid, hit); }
+  if (!hit) { shell.openExternal('https://www.curseforge.com/projects/' + pid); return 'page'; }
+  const q = new URLSearchParams({ page: '1', pageSize: '20' });
+  if (typeof mc === 'string' && /^[\w.-]{1,20}$/.test(mc)) q.set('version', mc);
+  if (hit.section === 'mc-mods' && CF_LOADER_TYPE[loader]) q.set('gameVersionTypeId', String(CF_LOADER_TYPE[loader]));
+  shell.openExternal(`https://www.curseforge.com/minecraft/${hit.section}/${hit.slug}/files/all?${q}`);
+  return 'files';
+});
+
 ipcMain.handle('mods:toggle', ({ id, file }) => {
   const inst = readInst(id);
   const m = inst.mods.find((x) => x.file === file);

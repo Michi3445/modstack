@@ -3,7 +3,10 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const HISTORY_ID = /^[a-f\d-]{36}$/;
-const identity = (mod) => (mod.kind || 'mod') + ':' + (mod.projectId || mod.file);
+// Welcher Eintrag ist "derselbe Mod"? Modrinth-Projekt, sonst CurseForge-Projekt, sonst die
+// ursprüngliche Datei (slot), damit Rückgängig auch nach "Datei ersetzen" passt.
+const identity = (mod) => (mod.kind || 'mod') + ':' +
+  (mod.projectId || (mod.cf && mod.cf.projectId ? 'cf' + mod.cf.projectId : '') || mod.slot || mod.file);
 const versionMatches = (a, b) => a && b && identity(a) === identity(b) && a.file === b.file && a.versionId === b.versionId;
 
 module.exports = function modHistory({ instDir, entryPath, saveInst, settings }) {

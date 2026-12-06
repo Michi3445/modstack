@@ -182,7 +182,7 @@ function drawMods() {
     const r = document.createElement('div'); r.className = 'row' + (m.disabled ? ' off' : '') + (u ? ' hasupd' : '');
     const openDetails = () => openModPage(cur, m);
     modPageRow(r, openDetails);
-    r.innerHTML = '<div class="ph">▣</div><div class="t"><b></b><span></span></div>' + (u ? '<button class="primary sm upbtn">Aktualisieren</button>' : '') + '<button type="button" class="ghost sm mod-details">Details</button><div class="sw" title="Ein/Aus"></div><button class="iconbtn more" title="Mehr">⋯</button>';
+    r.innerHTML = '<div class="ph">▣</div><div class="t"><b></b><span></span></div>' + (u ? '<button class="primary sm upbtn">Aktualisieren</button>' : '') + (m.cf && !m.projectId ? '<button type="button" class="ghost sm cf-files" title="Öffnet die Dateien dieser Mod auf CurseForge, passend zu Minecraft-Version und Loader">Neue Version suchen</button>' : '') + '<button type="button" class="ghost sm mod-details">Details</button><div class="sw" title="Ein/Aus"></div><button class="iconbtn more" title="Mehr">⋯</button>';
     if (m.icon) { const im = document.createElement('img'); im.src = m.icon; im.alt = ''; im.onerror = () => im.replaceWith(Object.assign(document.createElement('div'), { className: 'ph', textContent: '▣' })); r.firstChild.replaceWith(im); }
     const [cls, lbl, tip] = modTag(m);
     const b = r.querySelector('b');
@@ -205,6 +205,8 @@ function drawMods() {
     const sw = r.querySelector('.sw'); sw.classList.toggle('on', !m.disabled);
     sw.onclick = () => toggleMod(m);
     if (u) r.querySelector('.upbtn').onclick = (e) => updateOne(m, e.currentTarget);
+    const cfBtn = r.querySelector('.cf-files');
+    if (cfBtn) cfBtn.onclick = (e) => { e.stopPropagation(); openCfFiles(m); };
     const items = () => [
       { l: 'Mod-Seite öffnen', a: openDetails },
       { l: 'Aktualisieren auf ' + (u ? u.to : ''), d: !u || busy, a: () => updateOne(m) },
@@ -218,6 +220,8 @@ function drawMods() {
       { l: 'Auf Modrinth öffnen', d: !m.projectId, a: () => call('app:openUrl', 'https://modrinth.com/project/' + m.projectId) },
       { l: 'Änderungen ansehen (Changelog)', d: !u, a: () => call('app:openUrl', 'https://modrinth.com/project/' + m.projectId + '/version/' + (u && u.versionId)) },
       { l: 'Auf CurseForge öffnen', d: !m.cf, a: () => call('app:openUrl', 'https://www.curseforge.com/projects/' + (m.cf && m.cf.projectId)) },
+      { l: 'CurseForge-Dateien öffnen', d: !m.cf, a: () => openCfFiles(m) },
+      { l: 'Datei ersetzen …', d: !!m.projectId || busy, a: () => replaceModFile(m) },
       '-',
       { l: 'Entfernen', danger: true, a: () => removeMod(m) },
     ];
@@ -239,6 +243,28 @@ async function updateOne(m, btn) {
 
 async function toggleMod(m) {
   try { cur = await call('mods:toggle', { id: cur.id, file: m.file }); await load(); } catch {}
+}
+
+// CurseForge-Dateiliste im Browser öffnen (gefiltert auf Version und Loader der Instanz)
+async function openCfFiles(m) {
+  if (!m.cf) return;
+  const instance = cur;
+  try {
+    const how = await call('cf:openFiles', { projectId: m.cf.projectId, mc: instance.mc, loader: instance.loader }, true);
+    toast(how === 'files' ? 'CurseForge-Dateien im Browser geöffnet. Neue Datei laden, dann hier „Datei ersetzen …“.' : 'CurseForge-Seite im Browser geöffnet. Dort auf „Files“ klicken.');
+  } catch {}
+}
+// Selbst geladene neue Datei an die Stelle der alten setzen (Rückgängig über den Verlauf)
+async function replaceModFile(m) {
+  const instance = cur;
+  try {
+    const res = await call('mods:replaceFile', { id: instance.id, file: m.file });
+    if (!res) return;
+    await load(instance.id);
+    if (res.same) toast('Das ist schon genau diese Datei');
+    else if (res.warnings.length) toast('Ersetzt. Achtung: ' + res.warnings.join(' · '), true);
+    else toast(m.title + ': Datei ersetzt');
+  } catch {}
 }
 
 async function removeMod(m) {
