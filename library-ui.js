@@ -101,7 +101,7 @@ function modVersionList(instance, item, kind, project, dialog) {
       else if (mine) {
         btn.textContent = 'Zu dieser wechseln';
         btn.onclick = async () => {
-          if (!mine.projectId) { toast('Diese Datei ist nicht mit Modrinth verknüpft.', true); return; }
+          if (!mine.projectId) { toast('Diese Datei ist nicht mit Modrinth verknüpft.', 'hint'); return; }
           btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
           try {
             const inst = await work('Wechsle ' + project.title + ' auf ' + v.version + ' …', () => call('mr:setVersion', { id: instance.id, projectId: mine.projectId, versionId: v.id }));

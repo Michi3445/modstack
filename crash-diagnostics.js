@@ -36,6 +36,9 @@ function diagnose(text) {
   return null;
 }
 
+// Minecraft schreibt beim normalen Beenden „Stopping!“ ins Log. Fehler davor waren dann harmlos, kein Absturz.
+const isCleanExit = (text) => /^\[[^<>\r\n]*\]: Stopping!\s*$/m.test(text);
+
 function readText(file, tail) {
   const fd = fs.openSync(file, 'r');
   try {
@@ -134,7 +137,7 @@ module.exports = function crashDiagnostics({ instDir, readInst, entryPath, readZ
         }
       }
       const mod = info.modId ? modsById.get(info.modId.toLowerCase()) : null;
-      return { ...info, key, at, truncated: size > MAX_REPORT,
+      return { ...info, key, at, clean: key.startsWith('log-') && isCleanExit(text), truncated: size > MAX_REPORT,
         mod: mod ? { title: mod.title, file: mod.file, versionId: mod.versionId } : null };
     });
   }
@@ -149,3 +152,4 @@ module.exports = function crashDiagnostics({ instDir, readInst, entryPath, readZ
   return { list, report, jarModIds };
 };
 module.exports.diagnose = diagnose;
+module.exports.isCleanExit = isCleanExit;

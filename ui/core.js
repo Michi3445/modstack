@@ -57,9 +57,52 @@ function setBar(msg, err) {
   const count = /(\d+)\s*(?:\/|von)\s*(\d+)/.exec(msg || '');
   drawLoadingProgress(!err && count && Number(count[2]) > 0 ? Math.min(100, 100 * count[1] / count[2]) : undefined);
 }
-function toast(msg, err) {
+// Meldungen liegen immer ganz oben und bleiben anklickbar, auch wenn ein Dialog offen ist:
+// dafür wandert die Liste in den obersten offenen Dialog und danach zurück.
+const toastBox = $('#toasts');
+const openDialogs = [];
+function placeToasts() {
+  const host = openDialogs.filter((d) => d.open && d.isConnected).pop() || document.body;
+  if (toastBox.parentElement !== host || !toastBox.isConnected) host.append(toastBox);
+  const shown = toastBox.matches(':popover-open');
+  if (toastBox.childElementCount && !shown) toastBox.showPopover();
+  else if (!toastBox.childElementCount && shown) toastBox.hidePopover();
+}
+for (const type of ['toggle', 'close']) document.addEventListener(type, (e) => {
+  if (e.target.nodeName !== 'DIALOG') return;
+  const at = openDialogs.indexOf(e.target);
+  if (at >= 0) openDialogs.splice(at, 1);
+  if (e.target.open) openDialogs.push(e.target);
+  placeToasts();
+}, true);
+function dropToast(t) { t.remove(); placeToasts(); }
+
+// err: true = Fehler (bleibt stehen), 'hint' = kurzer Hinweis, der von selbst verschwindet
+function toast(msg, err, action) {
+  if (err === true) { showError(msg, action); return; }
   const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500);
+  toastBox.append(t); placeToasts(); setTimeout(() => dropToast(t), err ? 7000 : 3500);
+}
+
+// Fehler: was ist passiert, was kann man tun. Bleibt, bis man es schließt.
+let appVersion = '';
+api.invoke('app:version').then((v) => { appVersion = v; }).catch(() => {});
+function showError(message, action) {
+  const raw = String(message || '');
+  for (const old of toastBox.querySelectorAll('.error-card')) if (old.dataset.raw === raw) old.remove();
+  const cards = toastBox.querySelectorAll('.error-card');
+  if (cards.length >= 3) cards[0].remove();
+  const help = explainError(raw);
+  const report = errorReport({ message: raw, action, version: appVersion, instance: view === 'inst' ? cur : null });
+  const card = document.createElement('div'); card.className = 'toast err error-card'; card.dataset.raw = raw; card.setAttribute('role', 'alert');
+  const button = (label, fn) => Object.assign(document.createElement('button'), { type: 'button', className: 'ghost sm', textContent: label, onclick: fn });
+  const copy = button('Fehler kopieren', () => navigator.clipboard.writeText(report).then(() => {
+    copy.textContent = 'Kopiert'; setTimeout(() => { copy.textContent = 'Fehler kopieren'; }, 2000);
+  }).catch(() => {}));
+  const row = document.createElement('div'); row.className = 'error-acts';
+  row.append(copy, button('Schließen', () => dropToast(card)));
+  card.append(Object.assign(document.createElement('b'), { textContent: help.title }), Object.assign(document.createElement('p'), { textContent: help.text }), row);
+  toastBox.append(card); placeToasts();
 }
 api.onStatus((m) => setBar(m));
 
@@ -69,7 +112,7 @@ async function call(ch, data, quiet) {
     const invoke = () => api.invoke(ch, data);
     return await (quiet || busy ? invoke() : withLoading(invoke));
   }
-  catch (e) { const m = errText(e); setBar(m, true); if (!quiet) toast(m, true); throw e; }
+  catch (e) { const m = errText(e); setBar(explainError(m).title, true); if (!quiet) toast(m, true, ch); throw e; }
 }
 // Laufende Aufgaben (für die Anzeige beim Lade-Ring in der linken Leiste)
 const activeWork = [];

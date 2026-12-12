@@ -54,7 +54,7 @@ SET_BUILD.general = (c, search) => {
 
   c.appendChild(sec('Spielen', '', toggles([
     ['Minecraft ohne Launcher starten', 'Spielen startet Minecraft direkt aus Modstack mit deinem angemeldeten Konto, so wie Prism oder CurseForge. Fehlende Spieldateien und Java lädt Modstack selbst. Aus: Es öffnet sich wie bisher der Minecraft-Launcher.', S.directLaunch === true,
-      (v) => { if (v && !msState?.profile) toast('Melde dich oben zuerst mit Microsoft an.', true); return setS({ directLaunch: v }); }],
+      (v) => { if (v && !msState?.profile) toast('Melde dich oben zuerst mit Microsoft an.', 'hint'); return setS({ directLaunch: v }); }],
   ])));
 
   // Spielername (Anzeige auf der Startseite, wenn nicht angemeldet)

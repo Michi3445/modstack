@@ -210,7 +210,7 @@ function packRow(h) {
 }
 
 async function installPack(h, btn, version) {
-  if (busy) { toast('Bitte warten, bis die aktuelle Aktion fertig ist.', true); return false; }
+  if (busy) { toast('Bitte warten, bis die aktuelle Aktion fertig ist.', 'hint'); return false; }
   const which = version ? ' in Version ' + version.number : '';
   if (!(await ask({ title: 'Modpack installieren', text: `„${h.title}“${which} als neue Instanz installieren? Das lädt alle Mods des Packs herunter und kann ein paar Minuten dauern.`, okText: 'Installieren' }))) return false;
   const label = btn.textContent;

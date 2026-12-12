@@ -72,7 +72,7 @@ $('#shSyncBtn').onclick = async () => {
   if (i.sync) { openPackSettings(i); return; }
   try { await setupPackSync(i); }
   catch (error) {
-    if (/anmelden|Melde dich/i.test(errText(error))) { toast('Melde dich zuerst unter Freunde an, dann kannst du Packs gemeinsam spielen.', true); setView('friends'); }
+    if (/anmelden|Melde dich/i.test(errText(error))) { toast('Melde dich zuerst unter Freunde an, dann kannst du Packs gemeinsam spielen.', 'hint'); setView('friends'); }
     else toast(errText(error), true);
   }
 };

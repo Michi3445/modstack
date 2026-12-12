@@ -157,11 +157,23 @@ async function duplicateInst(i) {
 }
 async function play(i) {
   if (!i || busy) return;
+  if (!(await readyToStart())) return;
   if (i.sync && !(await packReadyToPlay(i))) return;
   i = insts.find((x) => x.id === i.id) || i;
   const b = $('#playBtn'); b.innerHTML = '<span class="spin"></span> Bereite vor ...';
-  try { let how; await work('Bereite ' + i.name + ' vor ...', async () => { how = await call('play', i.id); }); S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); toast(how === 'direct' ? 'Minecraft startet …' : 'Launcher gestartet. Profil „[Modstack] ' + i.name + '“ wählen.'); }
-  catch {} finally { b.textContent = '▶ Spielen'; b.disabled = false; }
+  const started = Date.now();
+  try {
+    let how;
+    await work('Bereite ' + i.name + ' vor ...', async () => { how = await api.invoke('play', i.id); });
+    playStarts.set(i.id, started); watchForCrash(i.id, started);
+    S = await call('settings:set', { last: i.id, recent: [i.id, ...(S.recent || []).filter((x) => x !== i.id)].slice(0, 6) }); if (view === 'home') renderHome(); if (how === 'direct') toast('Minecraft startet …'); else showLauncherGuide(i);
+  } catch (error) {
+    const message = errText(error);
+    setBar(explainError(message).title, true);
+    // Sofort abgestürzt: lieber die Ursache zeigen als eine allgemeine Fehlermeldung
+    playStarts.set(i.id, started);
+    if (!/sofort beendet/.test(message) || !(await checkCrashAfterPlay(i.id))) toast(message, true, 'play');
+  } finally { b.textContent = '▶ Spielen'; b.disabled = false; }
 }
 async function renameInst(i) {
   const n = await ask({ title: 'Instanz umbenennen', input: i.name, okText: 'Umbenennen' });
@@ -325,8 +337,8 @@ async function dropFiles(fileList) {
   let items;
   try { items = await call('files:classify', paths, true); } catch { return; }
   const packs = items.filter((i) => i.kind === 'pack'), files = items.filter((i) => i.kind === 'file');
-  if (!packs.length && !files.length) { toast('Nur .jar-, .zip-, .mrpack- und Skin-.png-Dateien werden unterstützt', true); return; }
-  if (files.length && (!cur || view !== 'inst')) toast('Öffne zuerst eine Instanz, um Mods hinzuzufügen', true);
+  if (!packs.length && !files.length) { toast('Nur .jar-, .zip-, .mrpack- und Skin-.png-Dateien werden unterstützt', 'hint'); return; }
+  if (files.length && (!cur || view !== 'inst')) toast('Öffne zuerst eine Instanz, um Mods hinzuzufügen', 'hint');
   else if (files.length) {
     try {
       let res;

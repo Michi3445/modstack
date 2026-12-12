@@ -1243,3 +1243,28 @@
   /* Die Freunde liegen über der großen Figur: ihre Klickflächen sind jetzt genau so groß wie die Figuren, die eigene Figur bleibt drehbar */
   .home-skins .friends-skins { z-index: 2; }
   .home-skins #hSkin { z-index: 1; }
+
+  /* Meldungen liegen als Popover über allem, auch über offenen Dialogen */
+  #toasts { inset: auto 16px 40px auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; width: auto; height: auto; }
+  #toasts:not(:popover-open) { display: none; }
+  .error-card { pointer-events: auto; width: 380px; }
+  .error-card b { display: block; font-size: 13.5px; }
+  .error-card p { margin: 4px 0 10px; color: #c6cad2; line-height: 1.5; max-height: 30vh; overflow-y: auto; overflow-wrap: anywhere; user-select: text; white-space: pre-line; }
+  .error-acts { display: flex; gap: 8px; justify-content: flex-end; }
+  /* Startart, Launcher-Anleitung und Absturzhilfe */
+  .step-dialog { width: min(540px, 94vw); }
+  .step-dialog .dh { font-size: 18px; padding-top: 20px; }
+  .step-dialog .db { font-size: 13.5px; line-height: 1.55; }
+  .step-dialog .df { flex-wrap: wrap; }
+  .step-dialog .muted { color: var(--muted); font-size: 12.5px; }
+  .start-opt { grid-template-columns: 1fr auto; margin: 10px 0; }
+  .step-list { margin: 8px 0; padding-left: 22px; }
+  .step-list li { margin: 10px 0; padding-left: 4px; }
+  .step-list li::marker { color: var(--accent); font-weight: 700; }
+  .step-code, .step-profile { margin: 8px 0 2px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-weight: 700; user-select: text; overflow-wrap: anywhere; }
+  .step-code { font: 700 28px "Cascadia Code", Consolas, monospace; letter-spacing: 5px; text-align: center; }
+  .step-profile { font-size: 18px; }
+  .crash-part { margin: 12px 0; }
+  .crash-part small { color: var(--muted); font-size: 12px; }
+  .crash-part p { margin: 2px 0 0; color: var(--text); font-size: 14px; }
+  .crash-fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
