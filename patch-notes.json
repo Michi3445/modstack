@@ -1,13 +1,9 @@
 {
-  "version": "1.36.4",
+  "version": "1.36.5",
   "changes": [
     {
-      "title": "Shader laufen sofort",
-      "text": "Installierst du einen Shader, kommt die nötige Mod automatisch mit: Iris bei Fabric, Quilt und NeoForge, Oculus bei Forge. Das klappt auch, wenn du eine Shader-Datei ins Fenster ziehst. Gibt es für deine Version keine passende Mod, sagt Modstack es dir."
-    },
-    {
-      "title": "Hilfe statt leerer Seiten",
-      "text": "Ist eine Liste leer oder findet die Suche nichts, erklärt Modstack kurz, woran es liegt, und zeigt Knöpfe, die weiterhelfen, zum Beispiel „Mods suchen“, „Filter zurücksetzen“ oder „Erneut versuchen“."
+      "title": "Server-Paket auch für Linux",
+      "text": "Das Server-Paket enthält jetzt zusätzlich eine start.sh. Damit startest du den Server auch auf einem Linux-Rechner, zum Beispiel bei einem Hoster."
     }
   ]
 }

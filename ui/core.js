@@ -196,6 +196,8 @@ const MENUS = [
   ]],
 ];
 
+// Menüeinträge, die lokale Erweiterungen hinzufügen (Funktionen, die ein Item für die Instanz liefern)
+const extraInstItems = [];
 function instItems(i) {
   const n = !i;
   return [
@@ -205,6 +207,7 @@ function instItems(i) {
     { l: 'Ordner öffnen', k: 'Strg+O', d: n, a: () => call('instances:openFolder', i.id) },
     { l: 'Teilen ...', d: n, a: () => openShare(i) },
     { l: 'Server-Paket erstellen ...', d: n || busy, a: () => makeServerPack(i) },
+    ...extraInstItems.map((f) => f(i)),
     { l: 'Bild ändern ...', d: n, a: () => openIconPicker(i) },
     { l: 'Duplizieren', d: n || busy, a: () => duplicateInst(i) },
     { l: 'Einstellungen', d: n, a: () => openPackSettings(i) },

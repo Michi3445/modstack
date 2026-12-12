@@ -18,7 +18,7 @@ module.exports = function registerServerPack({ ipc, readInst, instDir, entryPath
       if (!installer) throw new Error('Kein Fabric-Installer gefunden.');
       status('Lade Fabric-Server …');
       await download(`https://meta.fabricmc.net/v2/versions/loader/${inst.mc}/${lv}/${installer}/server/jar`, path.join(target, 'server.jar'));
-      return { lv, start: `${java} -jar server.jar nogui` };
+      return { lv, start: `${java} -jar server.jar nogui`, sh: `${java} -jar server.jar nogui` };
     }
     if (inst.loader === 'quilt') {
       const installers = await getJson('https://meta.quiltmc.org/v3/versions/installer');
@@ -34,6 +34,12 @@ module.exports = function registerServerPack({ ipc, readInst, instDir, entryPath
           ')',
           `${java} -jar quilt-server-launch.jar nogui`,
         ].join('\r\n'),
+        sh: [
+          'if [ ! -f quilt-server-launch.jar ]; then',
+          `  java -jar quilt-installer.jar install server ${inst.mc} ${lv} --download-server --install-dir=.`,
+          'fi',
+          `${java} -jar quilt-server-launch.jar nogui`,
+        ].join('\n'),
       };
     }
     const installerUrl = inst.loader === 'forge'
@@ -54,13 +60,22 @@ module.exports = function registerServerPack({ ipc, readInst, instDir, entryPath
         `  for %%f in (forge-*.jar) do ${java} -jar "%%f" nogui`,
         ')',
       ].join('\r\n'),
+      sh: [
+        'if [ ! -f run.sh ] && ! ls forge-*.jar >/dev/null 2>&1; then',
+        '  java -jar installer.jar --installServer',
+        'fi',
+        'if [ -f run.sh ]; then',
+        '  bash run.sh nogui',
+        'else',
+        `  for f in forge-*.jar; do ${java} -jar "$f" nogui; done`,
+        'fi',
+      ].join('\n'),
     };
   }
 
-  ipc.handle('instances:serverPack', async (id) => {
+  // Baut den Server-Ordner in `parent`. Wird auch von Erweiterungen genutzt (openAfter = false).
+  async function build(id, parent, openAfter) {
     const inst = readInst(id);
-    const parent = await chooseFolder('Wo soll der Server-Ordner hin?');
-    if (!parent) return null;
     let target = path.join(parent, (inst.name.replace(/[<>:"/\\|?*]+/g, '').trim() || 'Modstack') + ' Server');
     for (let n = 2; fs.existsSync(target); n++) target = target.replace(/( \d+)?$/, ' ' + n);
     fs.mkdirSync(path.join(target, 'mods'), { recursive: true });
@@ -87,8 +102,9 @@ module.exports = function registerServerPack({ ipc, readInst, instDir, entryPath
       if (fs.existsSync(from)) fs.cpSync(from, path.join(target, dir), { recursive: true });
     }
 
-    const { lv, start } = await loaderFiles(inst, target, ram);
+    const { lv, start, sh } = await loaderFiles(inst, target, ram);
     fs.writeFileSync(path.join(target, 'start.bat'), ['@echo off', 'cd /d "%~dp0"', start, 'pause', ''].join('\r\n'));
+    fs.writeFileSync(path.join(target, 'start.sh'), ['#!/bin/bash', 'cd "$(dirname "$0")"', sh, ''].join('\n'));
     fs.writeFileSync(path.join(target, 'eula.txt'), [
       '# Lies die Minecraft-EULA: https://aka.ms/MinecraftEULA',
       '# Wenn du einverstanden bist, ändere die nächste Zeile auf eula=true',
@@ -111,7 +127,17 @@ module.exports = function registerServerPack({ ipc, readInst, instDir, entryPath
       ...list('Fehlten im Instanzordner:', missing),
     ].join('\r\n'));
     status('Server-Ordner erstellt');
-    openFolder(target);
-    return { path: target, mods: copied.length + unknown.length, clientOnly: clientOnly.length, unknown: unknown.length, missing: missing.length };
+    if (openAfter) openFolder(target);
+    return {
+      path: target, mods: copied.length + unknown.length, clientOnly: clientOnly.length, unknown: unknown.length, missing: missing.length,
+      loader: inst.loader, mc: inst.mc, loaderVersion: lv,
+    };
+  }
+
+  ipc.handle('instances:serverPack', async (id) => {
+    const parent = await chooseFolder('Wo soll der Server-Ordner hin?');
+    if (!parent) return null;
+    return build(id, parent, true);
   });
+  return { build };
 };

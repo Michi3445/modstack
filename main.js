@@ -368,13 +368,18 @@ const backups = require('./instance-backups')({
   running: runningModstackInstances, settings: appSettings, status,
 });
 const history = require('./mod-history')({ instDir, entryPath, saveInst, settings: appSettings });
-require('./server-pack')({
+const serverPack = require('./server-pack')({
   ipc: ipcMain, readInst, instDir, entryPath, kindOf, getJson, download, resolveLoaderVersion, status,
   chooseFolder: async (title) => {
     const res = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
     return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
   },
   openFolder: (dir) => { shell.openPath(dir); },
+});
+// Lokale Erweiterungen aus dem Benutzerordner (siehe extensions.js)
+const extensions = require('./extensions')({
+  dir: path.join(app.getPath('userData'), 'extensions'), getWindow: () => win, log: (m) => console.error(m),
+  context: { ipc: ipcMain, app, dialog, shell, readInst, instDir, entryPath, kindOf, status, buildServerPack: serverPack.build, getWindow: () => win },
 });
 const diagnostics = require('./crash-diagnostics')({
   instDir, readInst, entryPath, readZip, settings: appSettings,
@@ -2141,6 +2146,7 @@ function createWindow() {
       else { askingToClose = false; hideForPlaytime('closing'); }
     });
   });
+  win.webContents.on('did-finish-load', () => extensions.inject && extensions.inject());
   win.loadFile('index.html');
 }
 
