@@ -1,13 +1,21 @@
 {
-  "version": "1.36.2",
+  "version": "1.36.3",
   "changes": [
     {
-      "title": "Updates für CurseForge- und eigene Mods",
-      "text": "CurseForge-Mods und manuell hinzugefügte Mods werden bei der Update-Prüfung nachträglich auf Modrinth gesucht und bekommen dann Updates."
+      "title": "Einfacher ins Spiel",
+      "text": "Beim ersten „Spielen“ fragt Modstack, wie Minecraft starten soll. „Direkt starten“ führt Schritt für Schritt durch die Microsoft-Anmeldung. Wer den Minecraft-Launcher nimmt, sieht groß, welches Profil er dort braucht."
     },
     {
-      "title": "Nur auf CurseForge",
-      "text": "Mods, die es nur auf CurseForge gibt, sind als „keine Updates“ markiert. Der neue Knopf „Neue Version suchen“ öffnet ihre Dateien auf CurseForge, passend zu Minecraft-Version und Loader. Die geladene Datei setzt du über ⋯ › „Datei ersetzen …“ ein, Rückgängig geht wie bei Updates."
+      "title": "Hilfe nach einem Absturz",
+      "text": "Stürzt Minecraft ab, zeigt ein Fenster die vermutete Ursache und was du tun kannst, je nach Ursache mit Knöpfen wie „Mod ausschalten“ oder „RAM erhöhen“."
+    },
+    {
+      "title": "Verständliche Fehlermeldungen",
+      "text": "Fehler erklären jetzt, was passiert ist und was hilft. Sie bleiben stehen, bis du sie schließt. Mit „Fehler kopieren“ kannst du den technischen Text verschicken."
+    },
+    {
+      "title": "Nur passende Loader und Versionen",
+      "text": "Beim Erstellen einer Instanz sind Loader ausgegraut, die es für die gewählte Minecraft-Version nicht gibt. Versionen unter 1.8.9 stehen nicht mehr zur Auswahl."
     }
   ]
 }
