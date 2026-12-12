@@ -51,7 +51,17 @@
     return list.includes(mc);
   }
 
-  const api = { SOURCES, neoforgeKey, parse, loadLoaderSupport, loaderSupports };
+  // Ältere Versionen als 1.8.9 zeigt Modstack nicht mehr an
+  const OLDEST_MC = '1.8.9';
+  function mcAtLeast(mc, min = OLDEST_MC) {
+    const num = (v) => String(v).split('.').map((x) => (/^\d+$/.test(x) ? +x : NaN));
+    const a = num(mc), b = num(min);
+    if (a.some(Number.isNaN)) return false;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0; }
+    return true;
+  }
+
+  const api = { SOURCES, OLDEST_MC, mcAtLeast, neoforgeKey, parse, loadLoaderSupport, loaderSupports };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

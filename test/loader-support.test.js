@@ -49,3 +49,9 @@ test('fehlt eine Liste, wird nichts gesperrt', async () => {
   assert.equal(parse('fabric', { kaputt: true }), null);
   assert.equal(parse('forge', []), null);
 });
+
+test('Versionen unter 1.8.9 werden ausgeblendet', () => {
+  const { mcAtLeast } = require('../loader-support');
+  for (const v of ['1.8.9', '1.9', '1.12.2', '1.21.11', '26.3', '26.3.1']) assert.equal(mcAtLeast(v), true, v);
+  for (const v of ['1.8.8', '1.8', '1.7.10', '1.0', '24w14a', '']) assert.equal(mcAtLeast(v), false, v);
+});

@@ -10,7 +10,7 @@ const { createPresence } = require('./discord-presence');
 const discordProject = require('./discord-project.json');
 const patchNotes = require('./patch-notes.json');
 const fuzzy = require('./search-fuzzy');
-const { loadLoaderSupport } = require('./loader-support');
+const { loadLoaderSupport, mcAtLeast } = require('./loader-support');
 
 // ipcMain.handle ruft (event, daten) auf; die Handler unten erwarten nur die Daten.
 const ipcMain = { handle: (ch, fn) => rawIpc.handle(ch, (_e, data) => fn(data)) };
@@ -217,7 +217,7 @@ ipcMain.handle('instances:openFolder', (id) => {
 
 ipcMain.handle('mc:versions', async () => {
   const m = await getJson('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json');
-  return m.versions.filter((v) => v.type === 'release').map((v) => v.id);
+  return m.versions.filter((v) => v.type === 'release' && mcAtLeast(v.id)).map((v) => v.id);
 });
 
 // Für welche Minecraft-Versionen es Fabric, Quilt, Forge und NeoForge gibt (offizielle Listen, 30 Min. gemerkt)
