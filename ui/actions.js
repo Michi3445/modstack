@@ -188,15 +188,45 @@ const recommendedMinecraftVersions = {
 };
 const newMinecraftSelect = $('#nMc');
 let pickedMinecraftVersion = false;
-newMinecraftSelect.onchange = () => { pickedMinecraftVersion = true; };
+let loaderSupport = null; // aus den offiziellen Loader-Listen, null = unbekannt (dann nichts sperren)
+newMinecraftSelect.onchange = () => { pickedMinecraftVersion = true; updateLoaderChoice(); };
+const loaderButtons = [...document.querySelectorAll('#nLoader div')];
+function selectLoader(d) { loaderButtons.forEach((x) => x.classList.toggle('on', x === d)); }
+
+// Loader ausgrauen, die es für die gewählte Minecraft-Version nicht gibt
+function markLoaders() {
+  const mc = newMinecraftSelect.value;
+  const missing = [];
+  for (const d of loaderButtons) {
+    const no = loaderSupports(loaderSupport, d.dataset.v, mc) === false;
+    d.classList.toggle('off', no);
+    d.title = no ? LNAME[d.dataset.v] + ' gibt es für Minecraft ' + mc + ' nicht' : '';
+    if (no) missing.push(LNAME[d.dataset.v]);
+  }
+  const none = missing.length === loaderButtons.length;
+  $('#nOk').disabled = none;
+  $('#nLoaderHint').textContent = none ? 'Für Minecraft ' + mc + ' gibt es keinen dieser Loader. Bitte eine andere Version wählen.'
+    : missing.length ? 'Für Minecraft ' + mc + ' nicht verfügbar: ' + missing.join(', ') : '';
+  return !none;
+}
+function updateLoaderChoice() {
+  if (!markLoaders() || !$('#nLoader .on').classList.contains('off')) return;
+  selectLoader(loaderButtons.find((d) => !d.classList.contains('off')));
+  fillVersions();
+  markLoaders();
+}
 
 async function newInstance() {
   if (document.querySelector('dialog[open]')) return;
-  if (!allVersions) {
-    try { allVersions = await work('Lade Versionen ...', () => call('mc:versions')); setBar('Bereit'); } catch { return; }
-  }
+  try {
+    await work('Lade Versionen ...', async () => {
+      const [versions, support] = await Promise.all([allVersions || call('mc:versions'), call('mc:loaders', undefined, true).catch(() => null)]);
+      allVersions = versions; loaderSupport = support;
+    });
+    setBar('Bereit');
+  } catch { return; }
   pickedMinecraftVersion = false;
-  fillVersions(); $('#dlg').showModal(); $('#nName').focus();
+  fillVersions(); updateLoaderChoice(); $('#dlg').showModal(); $('#nName').focus();
 }
 function versionGroups(vs) {
   const g = new Map();
@@ -220,17 +250,20 @@ function fillVersions() {
   newMinecraftSelect.value = pickedMinecraftVersion && available.has(previous) ? previous : (pinned[0] || allVersions[0] || '');
   fancySelect(newMinecraftSelect);
 }
-document.querySelectorAll('#nLoader div').forEach((d) => d.onclick = () => {
-  if (d.classList.contains('on')) return;
-  document.querySelectorAll('#nLoader div').forEach((x) => x.classList.toggle('on', x === d));
+loaderButtons.forEach((d) => d.onclick = () => {
+  if (d.classList.contains('on') || d.classList.contains('off')) return;
+  selectLoader(d);
   fillVersions();
+  updateLoaderChoice();
 });
 $('#nCancel').onclick = () => $('#dlg').close();
 $('#nName').onkeydown = (e) => { if (e.key === 'Enter') $('#nOk').click(); };
 $('#nOk').onclick = async () => {
   const name = $('#nName').value.trim();
   if (!name) { $('#nName').focus(); return; }
-  const loader = $('#nLoader .on').dataset.v;
+  const on = $('#nLoader .on');
+  if (on.classList.contains('off') || $('#nOk').disabled) return;
+  const loader = on.dataset.v;
   const inst = await call('instances:create', { name, mc: $('#nMc').value, loader });
   $('#dlg').close(); $('#nName').value = '';
   tab = 'search-mod'; await load(inst.id); toast('Instanz „' + name + '“ erstellt');
