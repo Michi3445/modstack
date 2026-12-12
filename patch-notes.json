@@ -1,9 +1,9 @@
 {
-    "version":  "1.36.6",
+    "version":  "1.36.7",
     "changes":  [
                     {
-                        "text":  "Lokale Erweiterungen können jetzt eine eigene Seite in den Einstellungen anmelden. Ohne Erweiterung ändert sich nichts.",
-                        "title":  "Eigene Seiten in den Einstellungen"
+                        "text":  "Lokale Erweiterungen können jetzt einen eigenen Tab in der linken Leiste anmelden. Ohne Erweiterung ändert sich nichts.",
+                        "title":  "Eigener Tab für Erweiterungen"
                     }
                 ]
 }

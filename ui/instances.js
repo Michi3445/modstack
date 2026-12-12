@@ -19,9 +19,21 @@ function setTab(t) { if (view !== 'inst') setView('inst'); tab = t; renderHead()
 function openPackSettings(i) { tab = 'settings'; select(i); $('#content').scrollTop = 0; }
 $('#packSettingsBtn').onclick = () => openPackSettings(cur);
 function showPacks() { setView('packs'); }
-function markView(v) { if (v !== 'home') { disposeHomeFriendSkins(); if (skinViewer) { try { skinViewer.dispose(); } catch {} skinViewer = null; } } if (v !== 'skins') disposeSkinPreview(); if (v !== 'friends') { activeFriendChat = undefined; friendShareInstance = undefined; } view = v; document.querySelectorAll('.ri[data-v]').forEach((r) => r.classList.toggle('on', r.dataset.v === v)); $('#side').style.display = v === 'home' || v === 'friends' || v === 'skins' ? 'none' : ''; }
+function markView(v) { if (v !== 'home') { disposeHomeFriendSkins(); if (skinViewer) { try { skinViewer.dispose(); } catch {} skinViewer = null; } } if (v !== 'skins') disposeSkinPreview(); if (v !== 'friends') { activeFriendChat = undefined; friendShareInstance = undefined; } view = v; document.querySelectorAll('.ri[data-v]').forEach((r) => r.classList.toggle('on', r.dataset.v === v)); $('#side').style.display = v === 'home' || v === 'friends' || v === 'skins' || extraViews.has(v) ? 'none' : ''; }
 function setView(v) { markView(v); renderList(); renderHead(); render(); }
 document.querySelectorAll('.ri[data-v]').forEach((r) => r.onclick = () => setView(r.dataset.v));
+// Haken fuer lokale Erweiterungen: eigener Tab in der linken Leiste. Ohne Erweiterung passiert nichts.
+const extraViews = new Map();
+function registerView(id, label, svg, renderFn) {
+  if (extraViews.has(id)) return;
+  extraViews.set(id, renderFn);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ri'; b.dataset.v = id; b.title = label; b.setAttribute('aria-label', label);
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + svg + '</svg><span></span>';
+  b.lastChild.textContent = label;
+  b.onclick = () => setView(id);
+  const anchor = document.querySelector('.ri[data-v="friends"]');
+  if (anchor) anchor.after(b); else document.querySelector('.ri[data-v]:last-of-type')?.after(b);
+}
 
 function ava(el, i) {
   el.textContent = ''; el.style.background = `linear-gradient(135deg, ${LCOL[i.loader] || '#555'}, #20242c 140%)`;
@@ -106,6 +118,7 @@ function render() {
   if (view === 'packs') return renderPacks();
   if (view === 'home') return renderHome();
   if (view === 'skins') return renderSkins();
+  if (extraViews.has(view)) { c.replaceChildren(); return extraViews.get(view)(c); }
   if (view === 'friends') {
     if (!friendShareInstance && messenger?.panel.isConnected) return activeFriendChat ? activeFriendChat.refresh() : messenger.refresh();
     return renderFriends();
