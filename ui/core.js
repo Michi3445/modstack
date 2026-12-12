@@ -283,3 +283,21 @@ document.addEventListener('keydown', (e) => {
   }
   if (h) { e.preventDefault(); h(); }
 });
+
+// Hinweis für leere Listen: Überschrift, kurze Erklärung und Knöpfe, die direkt weiterhelfen.
+// buttons: [[Beschriftung, Aktion, hervorgehoben?], ...]
+function emptyState(title, text, buttons = []) {
+  const box = document.createElement('div'); box.className = 'empty';
+  if (title) { const h = document.createElement('h2'); h.textContent = title; box.append(h); }
+  if (text) { const p = document.createElement('div'); p.textContent = text; box.append(p); }
+  if (buttons.length) {
+    const acts = document.createElement('div'); acts.className = 'acts';
+    for (const [label, action, primary] of buttons) {
+      const b = document.createElement('button');
+      Object.assign(b, { type: 'button', className: primary ? 'primary' : 'ghost', textContent: label });
+      b.onclick = action; acts.append(b);
+    }
+    box.append(acts);
+  }
+  return box;
+}

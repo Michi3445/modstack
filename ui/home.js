@@ -39,7 +39,7 @@ async function renderHome() {
   const sk = $('#hSkin');
   if (S.showSkin === false) { sk.style.display = 'none'; $('#hHint').style.display = 'none'; }
   else if (name) mountSkin(sk, name);
-  else sk.innerHTML = '<div class="noskin">Kein Minecraft-Konto gefunden.<br><br>Trag deinen Spielernamen unter Optionen ein, dann erscheint hier dein Skin.</div>';
+  else noSkinHint(sk, 'Melde dich mit deinem Microsoft-Konto an, dann erscheint hier dein Skin.', 'Anmelden');
   mountHomeFriendSkins(name && S.showSkin !== false ? c.querySelector('.friends-skins') : null);
   $('#hInst').textContent = last ? `${last.name} · ${last.mc} ${LNAME[last.loader] || ''}` : 'Noch keine Instanz';
   $('#hGo').onclick = () => last ? play(last) : newInstance();
@@ -215,6 +215,18 @@ function lifeAnimation(v) {
   });
 }
 
+// Platzhalter statt Skin, optional mit Knopf zu Einstellungen > Minecraft-Konto
+function noSkinHint(sk, text, buttonLabel) {
+  const box = document.createElement('div'); box.className = 'noskin';
+  const p = document.createElement('div'); p.textContent = text; box.append(p);
+  if (buttonLabel) {
+    const b = document.createElement('button');
+    Object.assign(b, { type: 'button', className: 'primary sm', textContent: buttonLabel });
+    b.onclick = () => openSettings('general'); box.append(b);
+  }
+  sk.replaceChildren(box);
+}
+
 async function mountSkin(sk, name) {
   if (skinViewer) { try { skinViewer.dispose(); } catch {} skinViewer = null; }
   sk.innerHTML = '<span class="spin"></span>';
@@ -223,7 +235,11 @@ async function mountSkin(sk, name) {
   try { data = await homeLibrarySkin(); } catch {}
   if (!data) { try { data = await call('mc:skin', useUuid ? { uuid: account.uuid } : { name }, true); } catch {} }
   if (view !== 'home' || !document.body.contains(sk)) return;
-  if (!window.skinview3d || !data || !data.skin) { sk.innerHTML = '<div class="noskin">Skin konnte nicht geladen werden.' + (data ? '' : '<br><br>Prüfe den Spielernamen unter Optionen.') + '</div>'; return; }
+  if (!window.skinview3d || !data || !data.skin) {
+    if (data) noSkinHint(sk, 'Skin konnte nicht geladen werden.');
+    else noSkinHint(sk, 'Skin konnte nicht geladen werden. Prüfe deine Internetverbindung und den Spielernamen im Minecraft-Konto.', 'Konto öffnen');
+    return;
+  }
   sk.innerHTML = '';
   const canvas = document.createElement('canvas'); sk.appendChild(canvas);
   const v = new skinview3d.SkinViewer({ canvas, width: 300, height: 360 });

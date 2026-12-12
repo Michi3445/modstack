@@ -25,6 +25,10 @@ function fuzzyNote(query, hits, retry) {
   note.append(hits.some((h) => !h.fuzzy) ? 'Wenige genaue Treffer für „' + query + '“. Meintest du ' : 'Keine genauen Treffer für „' + query + '“. Meintest du ', pick, '?');
   return note;
 }
+// Suche hat nicht geklappt: meist fehlt das Internet oder Modrinth ist kurz nicht erreichbar
+function searchFailed(retry) {
+  return emptyState('Suche fehlgeschlagen', 'Modrinth ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuch es dann noch einmal.', [['Erneut versuchen', retry, true]]);
+}
 function renderSearch(type) {
   const st = searchState[type] || (searchState[type] = { q: '', category: '', sort: '' });
   const instance = cur;
@@ -57,13 +61,21 @@ function renderSearch(type) {
     try { hits = await searchModrinth({ query: st.q, mc: instance.mc, loader: instance.loader, offset, type, category: st.category, sort: st.sort }); }
     catch {
       if (!results.isConnected || request !== generation) return;
-      if (!append) results.innerHTML = '<div class="empty">Suche fehlgeschlagen.</div>';
-      more.append(syncButton('Erneut versuchen', () => run(append)));
+      if (append) more.append(syncButton('Erneut versuchen', () => run(append)));
+      else results.replaceChildren(searchFailed(() => run(false)));
       return;
     }
     if (!results.isConnected || request !== generation) return;
     if (!append) results.replaceChildren();
-    if (!hits.length && !append) results.innerHTML = '<div class="empty">Nichts gefunden für diese Version' + (type === 'mod' ? ' und diesen Loader' : '') + (st.category ? ' in dieser Kategorie' : '') + '.</div>';
+    if (!hits.length && !append) {
+      const where = 'für Minecraft ' + instance.mc + (type === 'mod' ? ' mit ' + (LNAME[instance.loader] || instance.loader) : '')
+        + (st.category ? ' in der Kategorie „' + (SEARCH_CATEGORIES[type]?.[st.category] || st.category) + '“' : '');
+      const buttons = [];
+      if (st.category) buttons.push(['Kategorie entfernen', () => { st.category = ''; renderSearch(type); }, true]);
+      if (st.q) buttons.push(['Suche leeren', () => { st.q = ''; input.value = ''; run(false); }, !st.category]);
+      results.append(emptyState('Nichts gefunden', (st.q ? 'Zu „' + st.q + '“ gibt es nichts ' : 'Hier gibt es nichts ') + where + '. '
+        + (type === 'mod' ? 'Nicht jede Mod gibt es für jede Version und jeden Loader. ' : '') + 'Probier einen anderen Suchbegriff.', buttons));
+    }
     const note = !append && fuzzyNote(st.q, hits, (title) => { input.value = title; run(false); });
     if (note) results.append(note);
     for (const h of hits) results.appendChild(hitRow(h, type));
@@ -170,13 +182,20 @@ async function renderPacks() {
     try { hits = await searchModrinth({ query: packState.q, type: 'modpack', loader: packState.loader, mc: packState.mc, offset: packState.offset, category: packState.category, sort: packState.sort }); }
     catch {
       if (!results.isConnected || request !== generation) return;
-      if (!append) results.innerHTML = '<div class="empty">Suche fehlgeschlagen.</div>';
-      more.append(syncButton('Erneut versuchen', () => run(append)));
+      if (append) more.append(syncButton('Erneut versuchen', () => run(append)));
+      else results.replaceChildren(searchFailed(() => run(false)));
       return;
     }
     if (!results.isConnected || request !== generation) return;
     if (!append) results.replaceChildren();
-    if (!hits.length && !append) results.innerHTML = '<div class="empty">Keine Modpacks gefunden.</div>';
+    if (!hits.length && !append) {
+      const filtered = packState.loader || packState.mc || packState.category;
+      const buttons = [];
+      if (filtered) buttons.push(['Filter zurücksetzen', () => { Object.assign(packState, { loader: '', mc: '', category: '' }); renderPacks(); }, true]);
+      if (packState.q) buttons.push(['Suche leeren', () => { packState.q = ''; renderPacks(); }, !filtered]);
+      results.append(emptyState('Keine Modpacks gefunden', (packState.q ? 'Zu „' + packState.q + '“ gibt es kein Modpack' : 'Es gibt kein Modpack')
+        + (filtered ? ' mit diesen Filtern (Loader, Version, Kategorie).' : '.') + ' Probier einen anderen Suchbegriff' + (filtered ? ' oder setz die Filter zurück.' : '.'), buttons));
+    }
     const note = !append && fuzzyNote(packState.q, hits, (title) => { $('#pq').value = title; run(false); });
     if (note) results.append(note);
     for (const h of hits) results.appendChild(packRow(h));

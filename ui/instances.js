@@ -139,7 +139,8 @@ function renderMods() {
     <div id="drop">Dateien irgendwo ins Fenster ziehen: Mods, Ressourcenpakete, Shader (.jar/.zip) oder Modpacks (.mrpack)</div><div id="mods"></div>`;
   const counts = { all: cur.mods.length, upd: ups.length, mod: 0, resourcepack: 0, shader: 0, off: 0 };
   for (const m of cur.mods) { counts[kindOf(m)]++; if (m.disabled) counts.off++; }
-  if (kindFilter === 'upd' && !ups.length) kindFilter = 'all';
+  // Filter von einer anderen Instanz, den es hier nicht gibt (z.B. Shader), zurück auf Alle
+  if (kindFilter !== 'all' && !counts[kindFilter]) kindFilter = 'all';
   const chips = $('#chips');
   for (const [k, l] of [['all', 'Alle'], ['upd', 'Updates'], ['mod', 'Mods'], ['resourcepack', 'Ressourcenpakete'], ['shader', 'Shader'], ['off', 'Deaktiviert']]) {
     if (k !== 'all' && !counts[k]) continue;
@@ -175,8 +176,22 @@ function drawMods() {
   const list = [...cur.mods].sort((a, b) => (upFor(b) ? 1 : 0) - (upFor(a) ? 1 : 0) || a.title.localeCompare(b.title, 'de'))
     .filter((m) => kindFilter === 'all' || (kindFilter === 'off' ? m.disabled : kindFilter === 'upd' ? upFor(m) : kindOf(m) === kindFilter))
     .filter((m) => !f || (m.title + ' ' + m.file).toLowerCase().includes(f));
-  if (!cur.mods.length) { box.innerHTML = '<div class="empty"><h2>Noch nichts installiert</h2>In den Tabs „Mods“, „Ressourcenpakete“ und „Shader“ findest du Inhalte von Modrinth.</div>'; return; }
-  if (!list.length) { box.innerHTML = '<div class="empty">Kein Treffer.</div>'; return; }
+  if (!cur.mods.length) {
+    box.append(emptyState('Noch nichts installiert', 'Such dir Mods, Ressourcenpakete oder Shader auf Modrinth aus. Du kannst auch Dateien einfach ins Fenster ziehen.', [
+      ['Mods suchen', () => setTab('search-mod'), true],
+      ['Ressourcenpakete suchen', () => setTab('search-resourcepack')],
+      ['Shader suchen', () => setTab('search-shader')],
+    ]));
+    return;
+  }
+  if (!list.length) {
+    const kind = { upd: 'Updates', mod: 'Mods', resourcepack: 'Ressourcenpakete', shader: 'Shader', off: 'Deaktiviert' }[kindFilter];
+    const buttons = [];
+    if (f) buttons.push(['Filter leeren', () => { modFilter = ''; const mf = $('#mf'); if (mf) mf.value = ''; drawMods(); }, true]);
+    if (kind) buttons.push(['Alle anzeigen', () => { kindFilter = 'all'; renderMods(); }]);
+    box.append(emptyState('Kein Treffer', (f ? 'Nichts in dieser Instanz passt zu „' + modFilter.trim() + '“' : 'Hier ist nichts') + (kind ? ' unter „' + kind + '“.' : '.'), buttons));
+    return;
+  }
   for (const m of list) {
     const u = upFor(m);
     const r = document.createElement('div'); r.className = 'row' + (m.disabled ? ' off' : '') + (u ? ' hasupd' : '');
