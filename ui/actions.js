@@ -200,7 +200,7 @@ function markLoaders() {
   for (const d of loaderButtons) {
     const no = loaderSupports(loaderSupport, d.dataset.v, mc) === false;
     d.classList.toggle('off', no);
-    d.title = no ? LNAME[d.dataset.v] + ' gibt es für Minecraft ' + mc + ' nicht' : '';
+    d.title = no ? LNAME[d.dataset.v] + ' ist für Minecraft ' + mc + ' nicht verfügbar' : '';
     if (no) missing.push(LNAME[d.dataset.v]);
   }
   const none = missing.length === loaderButtons.length;
