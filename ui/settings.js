@@ -393,7 +393,16 @@ const SET_GROUPS = [
   ['Minecraft', [['defaults', 'Modpack-Standards'], ['play', 'Spielstart'], ['keybinds', 'Tastenbelegung']]],
   ['Verwaltung', [['updates', 'Updates'], ['downloads', 'Downloads'], ['data', 'Daten & Speicher'], ['about', 'Über Modstack']]],
 ];
-const SECS = SET_GROUPS.flatMap(([group, sections]) => sections.map(([key, label]) => [key, label, group]));
+let SECS = SET_GROUPS.flatMap(([group, sections]) => sections.map(([key, label]) => [key, label, group]));
+// Haken fuer lokale Erweiterungen: eigene Einstellungsseite anmelden. Ohne Erweiterung passiert nichts.
+function registerSettingsSection(key, label, group, build) {
+  if (SECS.some(([k]) => k === key)) return;
+  let g = SET_GROUPS.find(([name]) => name === group);
+  if (!g) { g = [group, []]; SET_GROUPS.push(g); }
+  g[1].push([key, label]);
+  SECS = SET_GROUPS.flatMap(([name, sections]) => sections.map(([k, l]) => [k, l, name]));
+  SET_BUILD[key] = build;
+}
 function selectSetting(key) {
   setSec = key;
   setQuery = $('#snav .setsearch').value = '';
