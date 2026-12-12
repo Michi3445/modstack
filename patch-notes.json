@@ -1,21 +1,13 @@
 {
-  "version": "1.36.3",
+  "version": "1.36.4",
   "changes": [
     {
-      "title": "Einfacher ins Spiel",
-      "text": "Beim ersten „Spielen“ fragt Modstack, wie Minecraft starten soll. „Direkt starten“ führt Schritt für Schritt durch die Microsoft-Anmeldung. Wer den Minecraft-Launcher nimmt, sieht groß, welches Profil er dort braucht."
+      "title": "Shader laufen sofort",
+      "text": "Installierst du einen Shader, kommt die nötige Mod automatisch mit: Iris bei Fabric, Quilt und NeoForge, Oculus bei Forge. Das klappt auch, wenn du eine Shader-Datei ins Fenster ziehst. Gibt es für deine Version keine passende Mod, sagt Modstack es dir."
     },
     {
-      "title": "Hilfe nach einem Absturz",
-      "text": "Stürzt Minecraft ab, zeigt ein Fenster die vermutete Ursache und was du tun kannst, je nach Ursache mit Knöpfen wie „Mod ausschalten“ oder „RAM erhöhen“."
-    },
-    {
-      "title": "Verständliche Fehlermeldungen",
-      "text": "Fehler erklären jetzt, was passiert ist und was hilft. Sie bleiben stehen, bis du sie schließt. Mit „Fehler kopieren“ kannst du den technischen Text verschicken."
-    },
-    {
-      "title": "Nur passende Loader und Versionen",
-      "text": "Beim Erstellen einer Instanz sind Loader ausgegraut, die es für die gewählte Minecraft-Version nicht gibt. Versionen unter 1.8.9 stehen nicht mehr zur Auswahl."
+      "title": "Hilfe statt leerer Seiten",
+      "text": "Ist eine Liste leer oder findet die Suche nichts, erklärt Modstack kurz, woran es liegt, und zeigt Knöpfe, die weiterhelfen, zum Beispiel „Mods suchen“, „Filter zurücksetzen“ oder „Erneut versuchen“."
     }
   ]
 }
