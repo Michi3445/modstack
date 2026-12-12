@@ -11,6 +11,7 @@ const discordProject = require('./discord-project.json');
 const patchNotes = require('./patch-notes.json');
 const fuzzy = require('./search-fuzzy');
 const { loadLoaderSupport, mcAtLeast } = require('./loader-support');
+const { ensureShaderMod } = require('./shader-support');
 
 // ipcMain.handle ruft (event, daten) auf; die Handler unten erwarten nur die Daten.
 const ipcMain = { handle: (ch, fn) => rawIpc.handle(ch, (_e, data) => fn(data)) };
@@ -632,13 +633,24 @@ ipcMain.handle('mr:precheck', async ({ id, projectId, kind }) => {
   return { problems: [...new Set(problems)] };
 });
 
+// Nach einem neuen Shader: Iris/Oculus mitinstallieren, falls noch keine Shader-Mod da ist
+const addShaderMod = (inst) => ensureShaderMod(inst, {
+  latestVersion, autoDeps: appSettings().autoDeps !== false,
+  install: (projectId, warnings) => installProject(inst, projectId, false, 'mod', warnings),
+});
+
 ipcMain.handle('mr:install', ({ id, projectId, kind, versionId }) => instanceWork(id, async () => {
   const inst = readInst(id);
   const warnings = [];
   await installProject(inst, projectId, false, kind, warnings, new Map(), versionId);
+  let added = [];
+  if (kind === 'shader') {
+    const extra = await addShaderMod(inst);
+    added = extra.added; warnings.push(...extra.warnings);
+  }
   packChanged(id);
   status(warnings.length ? 'Installiert, aber: ' + warnings.join('; ') : 'Fertig');
-  return { inst: readInst(id), warnings };
+  return { inst: readInst(id), warnings, added };
 }));
 
 // Eintraege ohne Modrinth-Verknuepfung (CurseForge-Import, manuell) nachtraeglich zuordnen
@@ -1010,9 +1022,12 @@ ipcMain.handle('mods:addFiles', ({ id, paths }) => instanceWork(id, async () => 
     }
   }
   saveInst(inst);
+  let extra = { added: [], warnings: [] };
+  if (added.some((e) => e.m.kind === 'shader')) extra = await addShaderMod(inst);
+  warnings.push(...extra.warnings);
   packChanged(id);
   status(count + ' Datei(en) hinzugefuegt');
-  return { inst, count, warnings };
+  return { inst, count, warnings, added: extra.added };
 }));
 
 // ---------- Instanz-Extras ----------

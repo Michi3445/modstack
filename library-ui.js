@@ -69,7 +69,7 @@ async function openModPage(instance, item) {
         }));
         dialog.close();
         await load();
-        toast(result.warnings.length ? result.warnings.join(' · ') : project.title + ' installiert', !!result.warnings.length);
+        toast(result.warnings.length ? result.warnings.join(' · ') : withAdded(project.title + ' installiert', result.added), !!result.warnings.length);
       }, true));
     }
   } catch (error) { body.textContent = errText(error); }
@@ -118,7 +118,7 @@ function modVersionList(instance, item, kind, project, dialog) {
           try {
             const result = await work('Installiere ' + project.title + ' ' + v.version + ' …', () => call('mr:install', { id: instance.id, projectId: item.projectId || project.id, kind, versionId: v.id }));
             await load();
-            toast(result.warnings.length ? result.warnings.join(' · ') : project.title + ' ' + v.version + ' installiert', !!result.warnings.length);
+            toast(result.warnings.length ? result.warnings.join(' · ') : withAdded(project.title + ' ' + v.version + ' installiert', result.added), !!result.warnings.length);
             draw();
           } catch { btn.disabled = false; btn.textContent = 'Installieren'; }
         };

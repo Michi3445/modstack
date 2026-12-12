@@ -35,7 +35,7 @@ function renderSearch(type) {
   const c = $('#content');
   const opts = searchFilterOptions(type);
   c.innerHTML = `<div class="toolbar search-sticky"><input id="q" placeholder="${SEARCH_PH[type]} auf Modrinth suchen (leer = beliebteste) ..."><select id="qcat" aria-label="Kategorie">${opts.category}</select><select id="qsort" aria-label="Sortierung">${opts.sort}</select><button class="primary" id="go">Suchen</button></div>
-    ${type === 'shader' && (cur.loader === 'fabric' || cur.loader === 'quilt') ? '<div class="chips"><span class="cats">Für Shader brauchst du den Mod „Iris“ (Tab Mods).</span></div>' : ''}
+    ${type === 'shader' && S.autoDeps !== false ? '<div class="chips"><span class="cats">Shader brauchen die Mod „' + (cur.loader === 'forge' ? 'Oculus' : 'Iris') + '“. Fehlt sie, installiert Modstack sie automatisch mit.</span></div>' : ''}
     <div id="res"></div><div class="more" id="more"></div>`;
   const input = $('#q');
   const results = $('#res');
@@ -109,6 +109,11 @@ function baseRow(h) {
   return r;
 }
 
+// Mods, die ein Shader mitgebracht hat (Iris, Sodium), in der Meldung nennen
+function withAdded(text, added) {
+  return added?.length ? text + ' · automatisch dazu: ' + added.join(', ') : text;
+}
+
 // Vor dem Installieren Kompatibilität prüfen. true = installieren.
 async function confirmInstall(instanceId, projectId, kind, title) {
   let check;
@@ -141,7 +146,8 @@ function hitRow(h, type) {
       await work('Installiere ' + h.title + ' ...', async () => {
         const res = await call('mr:install', { id: cur.id, projectId: h.id, kind: type });
         cur = res.inst;
-        if (res.warnings.length) toast('Achtung: ' + res.warnings.join('; '), true); else toast(h.title + ' installiert');
+        if (res.warnings.length) toast('Achtung: ' + res.warnings.join('; '), true);
+        if (!res.warnings.length || res.added?.length) toast(withAdded(h.title + ' installiert', res.added));
       });
       renderList(); renderHead();
     } catch {}

@@ -345,7 +345,7 @@ async function dropFiles(fileList) {
       await work('Füge Dateien hinzu ...', async () => { res = await call('mods:addFiles', { id: cur.id, paths: files.map((i) => i.path) }); cur = res.inst; });
       await load();
       if (res.warnings.length) toast('Achtung: ' + res.warnings.join(' · '), true);
-      else toast(res.count + ' Datei(en) hinzugefügt');
+      else toast(withAdded(res.count + ' Datei(en) hinzugefügt', res.added));
     } catch {}
   }
   for (const p of packs) await cfRun('files:importPack', p.path);
