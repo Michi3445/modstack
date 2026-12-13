@@ -1,9 +1,17 @@
 {
-    "version":  "1.36.7",
+    "version":  "1.36.8",
     "changes":  [
                     {
-                        "text":  "Lokale Erweiterungen können jetzt einen eigenen Tab in der linken Leiste anmelden. Ohne Erweiterung ändert sich nichts.",
-                        "title":  "Eigener Tab für Erweiterungen"
+                        "text":  "Im Fenster \"Modpack teilen\" gibt es unter \"Außerhalb von Modstack\" jetzt \"Server-Paket speichern\". Das legt einen fertigen Server-Ordner an.",
+                        "title":  "Server-Paket im Teilen-Fenster"
+                    },
+                    {
+                        "text":  "Bilder in Mod- und Modpack-Beschreibungen und -Galerien lassen sich per Klick vergrößern. Schließen mit Esc oder Klick daneben, Pfeiltasten wechseln das Bild.",
+                        "title":  "Bilder groß ansehen"
+                    },
+                    {
+                        "text":  "Die Mod-Suche behält ihre Scroll-Position, auch wenn im Hintergrund etwas aktualisiert wird.",
+                        "title":  "Suche springt nicht mehr nach oben"
                     }
                 ]
 }
