@@ -49,6 +49,7 @@ async function openModPage(instance, item) {
         const img = new Image(); img.src = src; img.loading = 'lazy'; img.alt = project.title;
         gallery.append(img);
       }
+      enableImageZoom(gallery);
       body.append(gallery);
     }
     body.append(modVersionList(instance, item, kind, project, dialog));
@@ -130,6 +131,55 @@ function modVersionList(instance, item, kind, project, dialog) {
   return box;
 }
 
+// Bilder gross ansehen: Klick auf ein Bild oeffnet es im Vordergrund. Schliessen per Klick oder Esc, Pfeiltasten wechseln das Bild.
+function openLightbox(sources, start = 0) {
+  const list = sources.filter(Boolean);
+  if (!list.length || document.querySelector('dialog.lightbox')) return;
+  let index = Math.max(0, Math.min(start, list.length - 1));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'lightbox';
+  dialog.setAttribute('aria-label', 'Bildansicht');
+  const img = new Image();
+  img.alt = ''; img.referrerPolicy = 'no-referrer';
+  const count = document.createElement('div'); count.className = 'lightbox-count';
+  const prev = document.createElement('button'); prev.type = 'button'; prev.className = 'lightbox-nav prev'; prev.textContent = '\u2039'; prev.setAttribute('aria-label', 'Vorheriges Bild');
+  const next = document.createElement('button'); next.type = 'button'; next.className = 'lightbox-nav next'; next.textContent = '\u203A'; next.setAttribute('aria-label', 'N\u00e4chstes Bild');
+  const show = (step) => {
+    index = (index + step + list.length) % list.length;
+    img.src = list[index];
+    count.textContent = list.length > 1 ? (index + 1) + ' / ' + list.length : '';
+  };
+  prev.hidden = next.hidden = list.length < 2;
+  prev.onclick = (event) => { event.stopPropagation(); show(-1); };
+  next.onclick = (event) => { event.stopPropagation(); show(1); };
+  img.onclick = (event) => event.stopPropagation();
+  dialog.onclick = () => dialog.close();
+  dialog.onkeydown = (event) => {
+    if (list.length < 2) return;
+    if (event.key === 'ArrowLeft') { event.preventDefault(); show(-1); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); show(1); }
+  };
+  dialog.onclose = () => dialog.remove();
+  dialog.append(img, prev, next, count);
+  document.body.append(dialog);
+  show(0);
+  dialog.showModal();
+}
+
+// Bilder in einem Container (Galerie oder Beschreibung) anklickbar machen
+function enableImageZoom(container, selector = 'img[src]') {
+  const images = [...container.querySelectorAll(selector)];
+  for (const img of images) {
+    if (img.closest('a[href]')) continue; // Bilder in Links (z. B. Abzeichen) bleiben Links
+    img.classList.add('zoomable');
+    img.onclick = () => {
+      if (img.naturalWidth && img.naturalWidth < 100) return; // winzige Symbole nicht vergroessern
+      const zoomable = images.filter((item) => item.classList.contains('zoomable'));
+      openLightbox(zoomable.map((item) => item.src), zoomable.indexOf(img));
+    };
+  }
+}
+
 function showModDescription(container, markdown) {
   const html = window.markdownit({ html: true }).render(markdown);
   const content = window.DOMPurify.sanitize(html, {
@@ -159,6 +209,7 @@ function showModDescription(container, markdown) {
     img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
   }
   container.replaceChildren(content);
+  enableImageZoom(container);
 }
 
 api.onPlaytimeClose(() => {

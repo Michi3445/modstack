@@ -133,7 +133,10 @@ function render() {
   if (tab === 'mods') renderMods();
   else if (tab === 'settings') renderSettings();
   else if (tab === 'screenshots') renderScreenshots(cur);
-  else renderSearch(tab.replace('search-', ''));
+  else {
+    const type = tab.replace('search-', '');
+    if (!refreshSearchView(type)) renderSearch(type);
+  }
 }
 
 function modTag(m) {

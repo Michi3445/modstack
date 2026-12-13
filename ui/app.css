@@ -504,6 +504,15 @@
   .library-dialog-body { max-height: 65vh; overflow: auto; }
   .library-icon { width: 54px; height: 54px; border-radius: var(--r-m); float: left; margin: 0 12px 8px 0; }
   .library-gallery { clear: both; display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 8px; margin: 12px 0; }
+  .library-gallery img, .library-description img.zoomable { cursor: zoom-in; }
+  dialog.lightbox { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; background: transparent; border: 0; box-shadow: none; display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+  dialog.lightbox:not([open]) { display: none; }
+  dialog.lightbox::backdrop { background: rgba(5,6,8,.9); }
+  dialog.lightbox img { max-width: 92vw; max-height: 88vh; object-fit: contain; border-radius: var(--r-m); cursor: default; }
+  .lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: var(--r-m); background: rgba(27,30,37,.8); color: var(--text); font-size: 34px; line-height: 1; cursor: pointer; }
+  .lightbox-nav.prev { left: 16px; } .lightbox-nav.next { right: 16px; }
+  .lightbox-nav:hover { background: rgba(53,59,71,.95); }
+  .lightbox-count { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #c6cad2; font-size: 13px; }
   .library-gallery img { width: 100%; object-fit: cover; aspect-ratio: 16/9; border-radius: var(--r-m); }
   .library-description { clear: both; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.55; user-select: text; }
   .mod-detail-dialog .library-description p { white-space: normal; max-height: none; overflow: visible; margin: 10px 0; }

@@ -1,5 +1,13 @@
 // ---------- Suche (Mods, Ressourcenpakete, Shader) ----------
 const searchState = {};
+// Gerade angezeigte Suche: bei Hintergrund-Aktualisierungen (load) nicht neu aufbauen, sonst springt die Liste nach oben
+let searchView = null;
+function refreshSearchView(type) {
+  const v = searchView;
+  if (!v || v.type !== type || !cur || v.inst !== cur.id || v.mc !== cur.mc || v.loader !== cur.loader || !v.results.isConnected) return false;
+  for (const row of v.results.querySelectorAll('.row')) row._refresh?.();
+  return true;
+}
 const SEARCH_PH = { mod: 'Mods', resourcepack: 'Ressourcenpakete', shader: 'Shader' };
 // Modrinth-Kategorien (Stand 11/2026) mit deutschen Namen
 const SEARCH_CATEGORIES = {
@@ -94,6 +102,7 @@ function renderSearch(type) {
   input.oncompositionend = () => input.oninput({ isComposing: false });
   $('#go').onclick = () => run(false);
   input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) run(false); };
+  searchView = { type, inst: instance.id, mc: instance.mc, loader: instance.loader, results };
   input.focus();
   run(false);
 }
@@ -135,6 +144,7 @@ function hitRow(h, type) {
   const btn = r.querySelector('button');
   const setBtn = () => { const has = cur.mods.some((m) => m.projectId === h.id); btn.textContent = has ? '✓ Installiert' : 'Installieren'; btn.disabled = has; btn.className = has ? 'ghost' : 'primary'; };
   setBtn();
+  r._refresh = () => { if (!btn.querySelector('.spin')) setBtn(); };
   const info = syncButton(h.title, openDetails);
   info.className = 'mod-title-button';
   r.querySelector('.t b').replaceChildren(info);
@@ -288,7 +298,8 @@ async function openPackPage(h) {
   // Bilder
   if (galPane) {
     const g = document.createElement('div'); g.className = 'library-gallery';
-    for (const item of info.gallery) { const img = new Image(); img.src = item.url; img.loading = 'lazy'; img.alt = item.title; img.title = item.title; img.onclick = () => call('app:openUrl', item.url); g.append(img); }
+    for (const item of info.gallery) { const img = new Image(); img.src = item.url; img.loading = 'lazy'; img.alt = item.title; img.title = item.title; g.append(img); }
+    enableImageZoom(g);
     galPane.append(g);
   }
   // Versionen mit Filter
