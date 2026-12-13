@@ -65,6 +65,11 @@ $('#shFile').onclick = async () => {
   } catch {}
   b.disabled = false; b.textContent = 'Datei speichern';
 };
+$('#shServer').onclick = () => {
+  const i = shareInst;
+  $('#shareDlg').close();
+  makeServerPack(i);
+};
 $('#shClose').onclick = () => $('#shareDlg').close();
 $('#shSyncBtn').onclick = async () => {
   const i = shareInst;
