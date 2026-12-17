@@ -46,6 +46,7 @@ function registerGroups({ handle, db, signedIn, readLinks, buildShareCode, clear
   }
 
   handle('groups:list', async () => {
+    if (!signedIn()) return [];
     const uid = login();
     const index = await data('/groupIndex/' + uid) || {};
     clearUnread((id) => index[id] === 'member');

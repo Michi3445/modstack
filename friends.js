@@ -48,7 +48,7 @@ module.exports = function registerFriends(ipc, userData, readMinecraftAccount, b
   }
 
   function handle(name, fn) {
-    ipc.handle('friends:' + name, (input) => enqueue(() => fn(input)));
+    ipc.handle('friends:' + name, (input) => enqueue(() => { init(); return fn(input); }));
   }
 
   function saveFile(file, data) {
@@ -265,7 +265,7 @@ module.exports = function registerFriends(ipc, userData, readMinecraftAccount, b
   }
 
   handle('list', async () => {
-    if (!session) throw new Error('Melde dich zuerst an.');
+    if (!session) return [];
     const uid = session.uid;
     const links = await readLinks(uid);
     // Namen sind pro Freund eine kleine Abfrage, in begrenzten Gruppen.
