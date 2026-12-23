@@ -10,6 +10,7 @@ const { createPresence } = require('./discord-presence');
 const discordProject = require('./discord-project.json');
 const patchNotes = require('./patch-notes.json');
 const fuzzy = require('./search-fuzzy');
+const { curseForgePack } = require('./cf-export');
 const { loadLoaderSupport, mcAtLeast } = require('./loader-support');
 const { ensureShaderMod } = require('./shader-support');
 
@@ -1740,6 +1741,19 @@ ipcMain.handle('share:exportMrpack', async ({ id, includeConfig }) => {
   status('Modpack gespeichert: ' + path.basename(res.filePath));
   shell.showItemInFolder(res.filePath);
   return { path: res.filePath, linked: files.length, embedded: zipFiles.length - 1 };
+});
+
+// Export als CurseForge-Profil (.zip), zum Importieren in der CurseForge-App
+ipcMain.handle('share:exportCurseForge', async ({ id, includeConfig }) => {
+  const inst = readInst(id);
+  const res = await dialog.showSaveDialog(win, { title: 'Für CurseForge exportieren', defaultPath: path.join(app.getPath('downloads'), safeName(inst.name) + ' (CurseForge).zip'), filters: [{ name: 'CurseForge-Profil', extensions: ['zip'] }] });
+  if (res.canceled || !res.filePath) return null;
+  status('Erstelle CurseForge-ZIP ...');
+  const pack = curseForgePack({ inst, loaderVersion: await resolveLoaderVersion(inst), includeConfig, dir: instDir(id), entryPath: (m) => entryPath(id, m) });
+  fs.writeFileSync(res.filePath, writeZip(pack.entries));
+  status('CurseForge-ZIP gespeichert: ' + path.basename(res.filePath));
+  shell.showItemInFolder(res.filePath);
+  return { path: res.filePath, linked: pack.linked, embedded: pack.embedded, missing: pack.missing };
 });
 
 // ---------- Minecraft-Vorbereitung ----------

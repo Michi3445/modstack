@@ -63,7 +63,15 @@ $('#shFile').onclick = async () => {
     const r = await work('Speichere Modpack-Datei …', () => call('share:exportMrpack', { id: shareInst.id, includeConfig: $('#shCfg').checked }));
     if (r) toast(`Datei gespeichert: ${r.linked + r.embedded} Dateien`);
   } catch {}
-  b.disabled = false; b.textContent = 'Datei speichern';
+  b.disabled = false; b.textContent = '.mrpack speichern';
+};
+$('#shCfZip').onclick = async () => {
+  const b = $('#shCfZip'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Erstelle';
+  try {
+    const r = await work('Speichere CurseForge-ZIP …', () => call('share:exportCurseForge', { id: shareInst.id, includeConfig: $('#shCfg').checked }));
+    if (r) toast(`ZIP gespeichert: ${r.linked + r.embedded} Dateien` + (r.missing.length ? `. Nicht gefunden: ${r.missing.slice(0, 3).join(', ')}` : ''), r.missing.length ? 'hint' : undefined);
+  } catch {}
+  b.disabled = false; b.textContent = 'ZIP für CurseForge';
 };
 $('#shServer').onclick = () => {
   const i = shareInst;

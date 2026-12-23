@@ -1,9 +1,9 @@
 {
-    "version":  "1.36.9",
-    "changes":  [
-                    {
-                        "text":  "Die Freundesliste lädt jetzt erst deine gespeicherte Anmeldung. Bisher konnte sie beim Start leer bleiben und einen Fehler melden.",
-                        "title":  "Keine Fehlermeldungen mehr beim Start"
-                    }
-                ]
+    "version": "1.36.10",
+    "changes": [
+        {
+            "title": "Modpacks für CurseForge exportieren",
+            "text": "Im Teilen-Fenster gibt es jetzt „ZIP für CurseForge“. Die ZIP-Datei lässt sich in der CurseForge-App über „Import“ öffnen."
+        }
+    ]
 }

@@ -1091,6 +1091,8 @@
   .so-line { display: flex; gap: 8px; margin-top: 8px; }
   .so-line input { flex: 1; min-width: 0; }
   .share-opt > button { white-space: nowrap; }
+  .so-btns { display: flex; flex-direction: column; gap: 6px; }
+  .so-btns > button { white-space: nowrap; }
   .share-opt:has(.so-line) { grid-template-columns: 40px 1fr; }
   .sync-intro { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
   .sync-hint { display: block; color: var(--muted); font-size: 11.5px; margin: 2px 0 6px; }
