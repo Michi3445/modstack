@@ -9,8 +9,11 @@ function curseForgePack({ inst, loaderVersion, includeConfig, dir, entryPath }) 
   if (!loaderVersion) throw new Error('Die Loader-Version konnte nicht ermittelt werden. Prüfe die Internetverbindung.');
   const files = [], overrides = [], missing = [];
   const add = (rel, abs) => overrides.push({ name: 'overrides/' + rel, data: fs.readFileSync(abs) });
+  // Vor 1.36.2 blieb nach einem Update die alte CurseForge-Dateinummer stehen. Zeigt der Verlauf
+  // dieselbe Nummer bei einer anderen Datei, kommt die echte Datei ins ZIP statt des Links.
+  const stale = (m) => (inst.history || []).some((r) => r && [r.old, r.next].some((x) => x && x.cf && x.cf.fileId === m.cf.fileId && x.file !== m.file));
   for (const m of inst.mods.filter((x) => !x.disabled)) {
-    if (m.cf && m.cf.projectId && m.cf.fileId) {
+    if (m.cf && m.cf.projectId && m.cf.fileId && !stale(m)) {
       files.push({ projectID: m.cf.projectId, fileID: m.cf.fileId, required: true });
       continue;
     }

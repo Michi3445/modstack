@@ -43,3 +43,11 @@ test('CurseForge-Profil ohne Einstellungen und ohne Loader-Version', (t) => {
   assert.ok(pack.entries.every((e) => !/config|options/.test(e.name)));
   assert.throws(() => curseForgePack({ ...base, loaderVersion: null }), /Loader-Version/);
 });
+
+test('CurseForge-Profil: veraltete Dateinummer nach Update wird nicht verlinkt', (t) => {
+  const base = instance(t);
+  base.inst.history = [{ old: { file: 'cfmod-alt.jar', cf: { projectId: 11, fileId: 22 } }, next: { file: 'cfmod.jar', cf: { projectId: 11, fileId: 22 } } }];
+  const pack = curseForgePack({ ...base, loaderVersion: '21.1.77', includeConfig: false });
+  assert.equal(pack.linked, 0);
+  assert.ok(pack.entries.some((e) => e.name === 'overrides/mods/cfmod.jar'));
+});
